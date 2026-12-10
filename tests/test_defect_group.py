@@ -192,9 +192,21 @@ def test_motor_rolling_bearing_is_level_2(client: TestClient, inspection_data, s
 
 
 @pytest.mark.parametrize("equipment_type_id", [None])
-def test_equipment_without_type_is_other_level_3(client: TestClient, inspection_data, step_id):
-    """Оборудование без типа (нет методики) — 3-я группа, method OTHER"""
-    create_step(client, inspection_data, t_observed=200)
+def test_equipment_without_type_uses_panel_04_rules(client: TestClient, inspection_data, step_id):
+    """Оборудование без типа проверяется по правилам Щита 0,4 кВ, но method — OTHER"""
+    create_step(client, inspection_data, t_observed=110)
+
+    data = get_defect_group(client, step_id).json()
+    assert data["level"] == 1
+    assert data["method"] == "OTHER"
+    assert data["description"].startswith("Дефекты оборудования с превышением")
+    assert rule_codes(data) == ["1.2"]
+
+
+@pytest.mark.parametrize("equipment_type_id", [None])
+def test_equipment_without_type_within_norm_is_level_3(client: TestClient, inspection_data, step_id):
+    """Оборудование без типа в пределах нормы — 3-я группа, method OTHER"""
+    create_step(client, inspection_data, t_observed=50, t_environment=25)
 
     data = get_defect_group(client, step_id).json()
     assert data["level"] == 3

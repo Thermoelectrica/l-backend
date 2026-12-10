@@ -13,7 +13,7 @@ class DefectGroupMethod(str, Enum):
     PANEL_04 = "PANEL_04"  # Щит 0,4 кВ
     PANEL_6_35 = "PANEL_6_35"  # Система возбуждения, Ячейка КРУ 6-10 кВ
     MOTOR = "MOTOR"  # Электродвигатель 0,4 кВ / 6-10 кВ
-    OTHER = "OTHER"  # Тип оборудования без методики: всегда 3-я группа
+    OTHER = "OTHER"  # Тип оборудования без своей методики: проверяется по правилам Щита 0,4 кВ
 
 
 class TriggeredRule(BaseModel):

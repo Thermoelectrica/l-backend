@@ -24,10 +24,10 @@ def determine_defect_group(row: Mapping[str, Any]) -> DefectGroupResponse:
     metrics = DefectMetrics.from_row(row)  # история за 3 месяца не проверяется
     result = classify(metrics)
 
-    # Только пункты методики выбранного набора правил: у OTHER (нет методики)
-    # служебная отметка классификатора в ответ не попадает — список пустой.
+    # Описания пунктов из того же набора правил, которым считалась группа
+    # (для типа без методики — OTHER по правилам Щита 0,4 кВ)
     checker = get_checker(metrics.equipment_type_name)
-    rules = (*checker.group1_rules(), *checker.group2_rules()) if checker else ()
+    rules = (*checker.group1_rules(), *checker.group2_rules())
     descriptions = {rule.code: rule.description for rule in rules}
 
     return DefectGroupResponse(
