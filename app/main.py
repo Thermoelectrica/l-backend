@@ -21,6 +21,7 @@ from app.middleware.auth import AuthMiddleware
 from app.routers import (
     auth,
     defect,
+    defect_group,
     defect_type,
     entity_property,
     equipment,
@@ -160,6 +161,7 @@ app.include_router(inspection.router)
 app.include_router(iesk_inspection.router)
 app.include_router(inspection_schedule.router)
 app.include_router(defect.router)
+app.include_router(defect_group.router)
 app.include_router(work_log.router)
 app.include_router(plant_group.router)
 app.include_router(sticker_installation.router)
