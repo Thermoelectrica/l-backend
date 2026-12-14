@@ -24,7 +24,7 @@ SELECT s.id, s.started_at, s.inspection_id, s.step_number, s.step_type, s.defect
        s.unit_name, s.description, s.is_resolved, s.sticker_type_id, s.t_sticker,
        s.t_environment, s.t_similar_unit, s.epsilon,
        s.t_observed, s.measured_current, s.nominal_current, s.defect_type_id, s.is_sticker_present,
-       s.is_test_ready, s.is_attention_required, s.step_status, s.is_deleted
+       s.is_test_ready, s.is_attention_required, s.is_visual_defect, s.step_status, s.is_deleted
 FROM lesiv.inspection_step s
 JOIN lesiv.inspection i ON s.inspection_id = i.id
 JOIN lesiv.equipment e ON i.equipment_id = e.id
@@ -63,7 +63,7 @@ SELECT id, started_at, inspection_id, step_number, step_type, defect_id,
        unit_name, description, is_resolved, sticker_type_id, t_sticker,
        t_environment, t_similar_unit, epsilon,
        t_observed, measured_current, nominal_current, defect_type_id, is_sticker_present,
-       is_test_ready, is_attention_required, step_status, is_deleted
+       is_test_ready, is_attention_required, is_visual_defect, step_status, is_deleted
 FROM lesiv.inspection_step
 WHERE inspection_id = :inspection_id
 ORDER BY step_number;
@@ -109,18 +109,18 @@ ON CONFLICT (id) DO UPDATE SET
     is_express = EXCLUDED.is_express,
     server_modified_at = EXCLUDED.server_modified_at;
 
--- name: upsert_step(id, started_at, inspection_id, step_number, step_type, defect_id, unit_name, description, is_resolved, sticker_type_id, t_sticker, t_environment, t_similar_unit, epsilon, t_observed, measured_current, nominal_current, defect_type_id, is_sticker_present, is_test_ready, is_attention_required, step_status, is_deleted)!
+-- name: upsert_step(id, started_at, inspection_id, step_number, step_type, defect_id, unit_name, description, is_resolved, sticker_type_id, t_sticker, t_environment, t_similar_unit, epsilon, t_observed, measured_current, nominal_current, defect_type_id, is_sticker_present, is_test_ready, is_attention_required, is_visual_defect, step_status, is_deleted)!
 -- Insert or update inspection step
 INSERT INTO lesiv.inspection_step (id, started_at, inspection_id, step_number, step_type,
                                     defect_id, unit_name, description, is_resolved, sticker_type_id,
                                     t_sticker, t_environment, t_similar_unit, epsilon,
                                     t_observed, measured_current, nominal_current, defect_type_id, is_sticker_present,
-                                    is_test_ready, is_attention_required, step_status, is_deleted)
+                                    is_test_ready, is_attention_required, is_visual_defect, step_status, is_deleted)
 VALUES (:id, :started_at, :inspection_id, :step_number, :step_type,
         :defect_id, :unit_name, :description, :is_resolved, :sticker_type_id,
         :t_sticker, :t_environment, :t_similar_unit, :epsilon,
         :t_observed, :measured_current, :nominal_current, :defect_type_id, :is_sticker_present,
-        :is_test_ready, :is_attention_required, :step_status, :is_deleted)
+        :is_test_ready, :is_attention_required, :is_visual_defect, :step_status, :is_deleted)
 ON CONFLICT (id) DO UPDATE SET
     started_at = EXCLUDED.started_at,
     inspection_id = EXCLUDED.inspection_id,
@@ -142,6 +142,7 @@ ON CONFLICT (id) DO UPDATE SET
     is_sticker_present = EXCLUDED.is_sticker_present,
     is_test_ready = EXCLUDED.is_test_ready,
     is_attention_required = EXCLUDED.is_attention_required,
+    is_visual_defect = EXCLUDED.is_visual_defect,
     step_status = EXCLUDED.step_status,
     is_deleted = EXCLUDED.is_deleted;
 

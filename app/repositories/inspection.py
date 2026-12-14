@@ -286,6 +286,7 @@ class InspectionRepository:
                 is_sticker_present=step.is_sticker_present,
                 is_test_ready=step.is_test_ready,
                 is_attention_required=step.is_attention_required,
+                is_visual_defect=step.is_visual_defect,
                 step_status=step.step_status.value if step.step_status else None,
                 is_deleted=step.is_deleted,
             )

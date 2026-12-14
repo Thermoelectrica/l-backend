@@ -34,6 +34,7 @@ PUT_BODY_TEMPLATE = {
             "severity": None,
             "is_test_ready": None,
             "is_attention_required": False,
+            "is_visual_defect": False,
             "step_status": None,
             "is_deleted": False,
             "image_links": [],
@@ -175,6 +176,45 @@ def test_is_express_defaults_when_omitted(client: TestClient, inspection_data, i
     get_response = client.get(f"/inspection/by_id/{inspection_id}")
     assert get_response.status_code == 200
     assert get_response.json()["is_express"] is False
+
+
+def test_step_is_visual_defect_round_trip(client: TestClient, inspection_data, inspection_id, plant_id, step_id_1):
+    """Test that step is_visual_defect set by the mobile app is persisted and returned by both step read paths"""
+    create_response = client.put("/inspection", json=inspection_data)
+    assert create_response.status_code == 200
+    assert create_response.json()["steps"][0]["is_visual_defect"] is False
+
+    # Flip the flag on an already existing step - covers ON CONFLICT DO UPDATE SET
+    inspection_data["server_modified_at"] = create_response.json()["server_modified_at"]
+    inspection_data["steps"][0]["is_visual_defect"] = True
+
+    update_response = client.put("/inspection", json=inspection_data)
+    assert update_response.status_code == 200
+    assert update_response.json()["steps"][0]["is_visual_defect"] is True
+
+    # get_steps and get_steps_by_plant have their own SELECT lists, so check both
+    get_response = client.get(f"/inspection/by_id/{inspection_id}")
+    assert get_response.status_code == 200
+    assert get_response.json()["steps"][0]["is_visual_defect"] is True
+
+    by_plant_response = client.get(f"/inspection/by_plant_id/{plant_id}")
+    assert by_plant_response.status_code == 200
+    our_inspection = next(i for i in by_plant_response.json() if i["id"] == str(inspection_id))
+    our_step = next(s for s in our_inspection["steps"] if s["id"] == str(step_id_1))
+    assert our_step["is_visual_defect"] is True
+
+
+def test_step_is_visual_defect_defaults_when_omitted(client: TestClient, inspection_data, inspection_id):
+    """Test that a step without is_visual_defect stores FALSE - mobile builds predating the field"""
+    del inspection_data["steps"][0]["is_visual_defect"]
+
+    response = client.put("/inspection", json=inspection_data)
+    assert response.status_code == 200
+    assert response.json()["steps"][0]["is_visual_defect"] is False
+
+    get_response = client.get(f"/inspection/by_id/{inspection_id}")
+    assert get_response.status_code == 200
+    assert get_response.json()["steps"][0]["is_visual_defect"] is False
 
 
 def test_sync_steps_add_new(client: TestClient, inspection_data):
