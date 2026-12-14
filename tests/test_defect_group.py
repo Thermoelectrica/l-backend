@@ -158,6 +158,15 @@ def test_panel_04_attention_required_is_level_1(client: TestClient, inspection_d
     assert rule_codes(data) == ["1.7"]
 
 
+def test_panel_04_visual_defect_is_level_1(client: TestClient, inspection_data, step_id):
+    """Отметка «визуальный дефект» — 1-я группа (п. 1.1)"""
+    create_step(client, inspection_data, t_observed=40, is_visual_defect=True)
+
+    data = get_defect_group(client, step_id).json()
+    assert data["level"] == 1
+    assert rule_codes(data) == ["1.1"]
+
+
 def test_panel_04_within_norm_is_level_3(client: TestClient, inspection_data, step_id):
     """Ни одно условие не выполнено — 3-я группа без сработавших пунктов"""
     create_step(client, inspection_data, t_observed=50, t_environment=25)
