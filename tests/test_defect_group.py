@@ -293,9 +293,9 @@ def get_calculations(client: TestClient, plant_id, **params):
     return response.json()
 
 
-def run_fill_command(*plant_ids):
+def run_fill_command(*args):
     return subprocess.run(
-        [sys.executable, "-m", "app.cli.fill_defect_group_calculation", *map(str, plant_ids)],
+        [sys.executable, "-m", "app.cli.fill_defect_group_calculation", *map(str, args)],
         capture_output=True,
         text=True,
     )
@@ -400,3 +400,27 @@ def test_fill_command_unknown_plant(client: TestClient, inspection_data, step_id
     assert result.returncode == 1
     assert f"{unknown_id}: plant not found" in result.stderr
     assert len(get_calculations(client, plant_id)) == 1
+
+
+def test_fill_command_from_date(client: TestClient, inspection_data, step_id, plant_id):
+    """--from-date: рассчитываются только шаги, начатые не раньше указанной даты (граница включается)"""
+    template = inspection_data["steps"][0]
+    boundary_id = str(uuid4())
+    inspection_data["steps"] += [
+        {**template, "id": boundary_id, "step_number": 2, "started_at": "2024-02-01T00:00:00Z"},
+    ]
+    create_step(client, inspection_data, started_at="2024-01-31T23:59:59Z")
+
+    result = run_fill_command(plant_id, "--from-date", "2024-02-01")
+
+    assert result.returncode == 0, result.stderr
+    assert f"{plant_id}: 1 inspection steps calculated" in result.stdout
+    assert [item["inspection_step_id"] for item in get_calculations(client, plant_id)] == [boundary_id]
+
+
+def test_fill_command_invalid_from_date(client: TestClient, plant_id):
+    """Некорректная дата — ошибка аргументов (код 2)"""
+    result = run_fill_command(plant_id, "--from-date", "01.02.2024")
+
+    assert result.returncode == 2
+    assert "invalid ISO date" in result.stderr

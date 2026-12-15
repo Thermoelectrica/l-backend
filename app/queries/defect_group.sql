@@ -28,8 +28,9 @@ WHERE s.id = :inspection_step_id
   AND s.is_deleted IS FALSE
   AND i.is_deleted IS FALSE;
 
--- name: get_defect_report_step_ids(plant_id)
+-- name: get_defect_report_step_ids(plant_id, from_date)
 -- Get IDs of not deleted DEFECT_REPORT steps of a plant (for the bulk defect group calculation)
+-- :from_date defaults to 1790-01-01 - only return steps started at or after that timestamp
 SELECT s.id
 FROM lesiv.inspection_step s
 JOIN lesiv.inspection i ON s.inspection_id = i.id
@@ -37,6 +38,7 @@ JOIN lesiv.equipment e ON i.equipment_id = e.id
 JOIN lesiv.facility f ON e.facility_id = f.id
 WHERE f.plant_id = :plant_id
   AND s.step_type = 'DEFECT_REPORT'
+  AND s.started_at >= :from_date
   AND s.is_deleted IS FALSE
   AND i.is_deleted IS FALSE
 ORDER BY s.id;

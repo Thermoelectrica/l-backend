@@ -248,7 +248,7 @@ PostgreSQL (схема lesiv)
 - Маршруты: `/entity/all`, `/entity/by_id/{id}`, `/entity/by_plant_id/{plant_id}`.
 - Каждый агрегат имеет свой файл в каждом слое: `models/`, `repositories/`, `routers/`, `queries/`.
 - Новый агрегат регистрируется в `app/main.py` через `app.include_router(...)`.
-- CLI-команды, которым нужна БД, лежат в `app/cli/` (в Docker-образ и на VM попадает только `app/`), например `python -m app.cli.fill_defect_group_calculation <plant_id> [<plant_id> ...]` — расчёт групп дефектов для всех шагов `DEFECT_REPORT` станций с сохранением в `lesiv.defect_group_calculation`.
+- CLI-команды, которым нужна БД, лежат в `app/cli/` (в Docker-образ и на VM попадает только `app/`), например `python -m app.cli.fill_defect_group_calculation <plant_id> [<plant_id> ...] [--from-date 2024-01-31]` — расчёт групп дефектов для шагов `DEFECT_REPORT` станций (всех или начатых с указанной даты) с сохранением в `lesiv.defect_group_calculation`.
 - Словарь сущностей предметной области:
   - Plant = станция (имеется в виду power plant и электростанция)
   - Facility = энергообъект. Это здание на электростанции

@@ -26,9 +26,13 @@ class DefectGroupRepository:
         row = await queries.get_defect_group_input(conn, inspection_step_id=inspection_step_id)
         return dict(row) if row else None
 
-    async def get_defect_report_step_ids(self, conn, plant_id: UUID) -> list[UUID]:
-        """Get IDs of all not deleted DEFECT_REPORT steps of a plant"""
-        return [row["id"] async for row in queries.get_defect_report_step_ids(conn, plant_id=plant_id)]
+    async def get_defect_report_step_ids(
+        self, conn, plant_id: UUID, from_date: datetime = DEFAULT_MODIFIED_SINCE
+    ) -> list[UUID]:
+        """Get IDs of not deleted DEFECT_REPORT steps of a plant, optionally only those started since from_date"""
+        return [
+            row["id"] async for row in queries.get_defect_report_step_ids(conn, plant_id=plant_id, from_date=from_date)
+        ]
 
     async def get_calculations_by_plant_id(
         self, conn, plant_id: UUID, modified_since: datetime = DEFAULT_MODIFIED_SINCE
