@@ -15,12 +15,11 @@ from app.services.defect_group import determine_defect_group
 from app.services.permission_service import PermissionService
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/defect_group", tags=["defect-group"])
-calculation_router = APIRouter(prefix="/defect_group_calculation", tags=["defect-group"])
+router = APIRouter(tags=["defect-group"])
 defect_group_repo = DefectGroupRepository()
 
 
-@router.get("", response_model=DefectGroupResponse)
+@router.get("/defect_group", response_model=DefectGroupResponse)
 async def get_defect_group(
     inspection_step_id: UUID = Query(..., description="Inspection step to determine the defect group for"),
     conn=Depends(get_db_connection),
@@ -42,7 +41,7 @@ async def get_defect_group(
     return result
 
 
-@calculation_router.get("/by_plant_id/{plant_id}", response_model=list[DefectGroupCalculation])
+@router.get("/defect_group_calculation/by_plant_id/{plant_id}", response_model=list[DefectGroupCalculation])
 async def get_defect_group_calculations(
     plant_id: UUID,
     modified_since: datetime = Query(
