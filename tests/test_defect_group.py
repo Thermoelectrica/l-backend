@@ -1,5 +1,8 @@
-"""Integration tests for DefectGroup API (GET /defect_group)"""
+"""Integration tests for DefectGroup API (GET /defect_group, GET /defect_group_calculation/by_plant_id/{plant_id})
+and the app.cli.fill_defect_group_calculation command"""
 
+import subprocess
+import sys
 from copy import deepcopy
 from uuid import uuid4
 
@@ -9,6 +12,7 @@ import pytest_asyncio
 from fastapi.testclient import TestClient
 
 from app.config import settings
+from app.services.auth import AuthService
 
 # Equipment types from V3__init_dictionaries.sql
 PANEL_04 = 6  # Щит 0,4 кВ
@@ -281,3 +285,144 @@ def test_missing_inspection_step_id(client: TestClient):
     """Без inspection_step_id — 422"""
     response = client.get("/defect_group")
     assert response.status_code == 422
+
+
+def get_calculations(client: TestClient, plant_id, **params):
+    response = client.get(f"/defect_group_calculation/by_plant_id/{plant_id}", params=params)
+    assert response.status_code == 200
+    return response.json()
+
+
+def run_fill_command(*args):
+    return subprocess.run(
+        [sys.executable, "-m", "app.cli.fill_defect_group_calculation", *map(str, args)],
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_calculation_saved_on_request(client: TestClient, inspection_data, step_id, plant_id):
+    """GET /defect_group сохраняет результат, GET /defect_group_calculation возвращает его"""
+    create_step(client, inspection_data, t_observed=110)
+    assert get_calculations(client, plant_id) == []
+
+    calculated = get_defect_group(client, step_id).json()
+
+    items = get_calculations(client, plant_id)
+    assert len(items) == 1
+    assert set(items[0]) == {
+        "id",
+        "inspection_step_id",
+        "plant_id",
+        "level",
+        "method",
+        "description",
+        "comment",
+        "triggered_rules",
+        "server_modified_at",
+    }
+    assert items[0]["plant_id"] == str(plant_id)
+    assert items[0]["triggered_rules"]
+    assert {key: items[0][key] for key in calculated} == calculated
+
+
+def test_calculation_updated_on_changed_result(client: TestClient, inspection_data, step_id, plant_id):
+    """Изменившийся результат обновляет ту же строку; фильтр modified_since её возвращает"""
+    create_step(client, inspection_data, t_observed=110)
+    get_defect_group(client, step_id)
+    before = get_calculations(client, plant_id)[0]
+    assert before["level"] == 1
+    assert get_calculations(client, plant_id, modified_since=before["server_modified_at"]) == []
+
+    inspection_data["server_modified_at"] = client.get(f"/inspection/by_id/{inspection_data['id']}").json()[
+        "server_modified_at"
+    ]
+    create_step(client, inspection_data, t_observed=20, defect_type_id=None)
+    get_defect_group(client, step_id)
+
+    items = get_calculations(client, plant_id, modified_since=before["server_modified_at"])
+    assert len(items) == 1
+    assert items[0]["id"] == before["id"]
+    assert items[0]["level"] == 3
+    assert items[0]["triggered_rules"] == []
+    assert items[0]["comment"]
+
+
+def test_calculation_not_rewritten_when_unchanged(client: TestClient, inspection_data, step_id, plant_id):
+    """Повторный расчёт с тем же результатом не меняет server_modified_at"""
+    create_step(client, inspection_data, t_observed=110)
+    get_defect_group(client, step_id)
+    before = get_calculations(client, plant_id)
+
+    get_defect_group(client, step_id)
+
+    assert get_calculations(client, plant_id) == before
+
+
+def test_calculations_require_plant_access(client: TestClient, monkeypatch):
+    """Без доступа к станции список расчётов недоступен (403)"""
+    monkeypatch.setattr(settings, "require_auth", True)
+    token = AuthService().create_access_token(1, "test-device", "READ")
+
+    response = client.get(
+        f"/defect_group_calculation/by_plant_id/{uuid4()}", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 403
+
+
+def test_fill_command_calculates_defect_report_steps(client: TestClient, inspection_data, step_id, plant_id):
+    """CLI рассчитывает только неудалённые шаги DEFECT_REPORT; повторный запуск не создаёт дублей"""
+    template = inspection_data["steps"][0]
+    template["t_observed"] = 110
+    second_id = str(uuid4())
+    inspection_data["steps"] += [
+        {**template, "id": second_id, "step_number": 2, "t_observed": 20},
+        {**template, "id": str(uuid4()), "step_number": 3, "step_type": "GENERAL_INSPECTION"},
+        {**template, "id": str(uuid4()), "step_number": 4, "is_deleted": True},
+    ]
+    create_step(client, inspection_data)
+
+    for _ in range(2):
+        result = run_fill_command(plant_id)
+        assert result.returncode == 0, result.stderr
+        assert f"{plant_id}: 2 inspection steps calculated" in result.stdout
+
+    levels = {item["inspection_step_id"]: item["level"] for item in get_calculations(client, plant_id)}
+    assert levels == {str(step_id): 1, second_id: 3}
+
+
+def test_fill_command_unknown_plant(client: TestClient, inspection_data, step_id, plant_id):
+    """Неизвестная станция — код возврата 1, остальные переданные станции обрабатываются"""
+    create_step(client, inspection_data, t_observed=110)
+    unknown_id = uuid4()
+
+    result = run_fill_command(unknown_id, plant_id)
+
+    assert result.returncode == 1
+    assert f"{unknown_id}: plant not found" in result.stderr
+    assert len(get_calculations(client, plant_id)) == 1
+
+
+def test_fill_command_from_date(client: TestClient, inspection_data, step_id, plant_id):
+    """--from-date: рассчитываются только шаги, начатые не раньше указанной даты (граница включается)"""
+    template = inspection_data["steps"][0]
+    boundary_id = str(uuid4())
+    inspection_data["steps"] += [
+        {**template, "id": boundary_id, "step_number": 2, "started_at": "2024-02-01T00:00:00Z"},
+    ]
+    create_step(client, inspection_data, started_at="2024-01-31T23:59:59Z")
+
+    result = run_fill_command(plant_id, "--from-date", "2024-02-01")
+
+    assert result.returncode == 0, result.stderr
+    assert f"{plant_id}: 1 inspection steps calculated" in result.stdout
+    assert [item["inspection_step_id"] for item in get_calculations(client, plant_id)] == [boundary_id]
+
+
+def test_fill_command_invalid_from_date(client: TestClient, plant_id):
+    """Некорректная дата — ошибка аргументов (код 2)"""
+    result = run_fill_command(plant_id, "--from-date", "01.02.2024")
+
+    assert result.returncode == 2
+    assert "invalid ISO date" in result.stderr
