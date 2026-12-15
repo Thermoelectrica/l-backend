@@ -1,5 +1,6 @@
 """DefectGroup models: defect group (category) of an inspection step"""
 
+from datetime import datetime
 from enum import Enum
 from typing import Optional
 from uuid import UUID
@@ -38,3 +39,11 @@ class DefectGroupResponse(BaseModel):
         default=None,
         description="Пояснение к оценке, например что для полной оценки требуется тип дефекта; null — замечаний нет",
     )
+
+
+class DefectGroupCalculation(DefectGroupResponse):
+    """Saved defect group calculation of an inspection step"""
+
+    id: UUID
+    plant_id: UUID
+    server_modified_at: datetime = Field(description="Когда результат расчёта последний раз изменился")

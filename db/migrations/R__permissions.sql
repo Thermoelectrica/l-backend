@@ -26,6 +26,8 @@ GRANT USAGE ON TYPE lesiv.sticker_color  TO l_app_role;
 GRANT USAGE ON TYPE lesiv.entity_type TO l_app_role;
 -- Added in V25__iesk_inspection.sql
 GRANT USAGE ON TYPE lesiv.plant_extension_type TO l_app_role;
+-- Added in V28__defect_group_calculation.sql
+GRANT USAGE ON TYPE lesiv.defect_group_method TO l_app_role;
 
 -- ============================================================================
 -- Plant permissions
@@ -187,6 +189,13 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.sticker_installation TO l_app_role;
 -- plant_group: SELECT, INSERT, UPDATE
 GRANT SELECT, INSERT, UPDATE ON lesiv.plant_group TO l_app_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON lesiv.plant_group_membership TO l_app_role;
+
+-- ============================================================================
+-- Defect group calculation (V28__defect_group_calculation.sql)
+-- ============================================================================
+
+-- defect_group_calculation: SELECT, INSERT, UPDATE (one row per inspection step, upserted)
+GRANT SELECT, INSERT, UPDATE ON lesiv.defect_group_calculation TO l_app_role;
 
 -- ============================================================================
 -- Views
