@@ -8,7 +8,7 @@
 - **После изменения правил методики** (`app/services/defect_category/`): сохранённые расчёты сами не пересчитываются.
 - **После изменения осмотров**: `PUT /inspection` расчёт не обновляет.
 
-Один шаг можно пересчитать и без CLI: `GET /defect_group?inspection_step_id=<id>` сохраняет результат в ту же таблицу. Сохранённые расчёты станции отдаёт `GET /defect_group_calculation/{plant_id}`.
+Один шаг можно пересчитать и без CLI: `GET /defect_group?inspection_step_id=<id>` сохраняет результат в ту же таблицу. Сохранённые расчёты станции отдаёт `GET /defect_group_calculation/by_plant_id/{plant_id}`.
 
 ## Использование
 

@@ -1,6 +1,6 @@
 -- Saved defect group (category) calculations of inspection steps (task #83).
 -- One row per inspection step: written by GET /defect_group and by app.cli.fill_defect_group_calculation,
--- read by GET /defect_group_calculation/{plant_id}.
+-- read by GET /defect_group_calculation/by_plant_id/{plant_id}.
 
 -- Mirrored by app.models.defect_group.DefectGroupMethod. A new value needs its own migration
 -- (ALTER TYPE ... ADD VALUE cannot be used in the transaction that adds it) and a new enum member.

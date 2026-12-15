@@ -1,4 +1,4 @@
-"""Integration tests for DefectGroup API (GET /defect_group, GET /defect_group_calculation/{plant_id})
+"""Integration tests for DefectGroup API (GET /defect_group, GET /defect_group_calculation/by_plant_id/{plant_id})
 and the app.cli.fill_defect_group_calculation command"""
 
 import subprocess
@@ -288,7 +288,7 @@ def test_missing_inspection_step_id(client: TestClient):
 
 
 def get_calculations(client: TestClient, plant_id, **params):
-    response = client.get(f"/defect_group_calculation/{plant_id}", params=params)
+    response = client.get(f"/defect_group_calculation/by_plant_id/{plant_id}", params=params)
     assert response.status_code == 200
     return response.json()
 
@@ -364,7 +364,9 @@ def test_calculations_require_plant_access(client: TestClient, monkeypatch):
     monkeypatch.setattr(settings, "require_auth", True)
     token = AuthService().create_access_token(1, "test-device", "READ")
 
-    response = client.get(f"/defect_group_calculation/{uuid4()}", headers={"Authorization": f"Bearer {token}"})
+    response = client.get(
+        f"/defect_group_calculation/by_plant_id/{uuid4()}", headers={"Authorization": f"Bearer {token}"}
+    )
 
     assert response.status_code == 403
 

@@ -42,7 +42,7 @@ async def get_defect_group(
     return result
 
 
-@calculation_router.get("/{plant_id}", response_model=list[DefectGroupCalculation])
+@calculation_router.get("/by_plant_id/{plant_id}", response_model=list[DefectGroupCalculation])
 async def get_defect_group_calculations(
     plant_id: UUID,
     modified_since: datetime = Query(
