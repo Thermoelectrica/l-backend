@@ -94,7 +94,6 @@ class DefectMetrics:
             measured_current=_current(row.get("measured_current")),
             nominal_current=_current(row.get("nominal_current")),
             is_attention_required=row.get("is_attention_required") is True,
-            # Поля пока нет в БД (появится в l-backend): до тех пор row.get -> None
             is_visual_defect=row.get("is_visual_defect") is True,
             started_at=row.get("started_at"),
             history=tuple(history),

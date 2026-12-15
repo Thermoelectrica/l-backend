@@ -83,7 +83,7 @@ class BaseCategoryChecker:
     # ─── Общие для всех типов оборудования условия ──────────────────────
     @staticmethod
     def has_visual_defect(m: DefectMetrics) -> bool:
-        """inspection_step.is_visual_defect (поле появится в l-backend)."""
+        """Отметка «визуальный дефект» (inspection_step.is_visual_defect)."""
         return m.is_visual_defect
 
     @staticmethod

@@ -12,6 +12,7 @@ SELECT
     s.measured_current,
     s.nominal_current,
     s.is_attention_required,
+    s.is_visual_defect,
     dt.short_name AS defect_type_short_name,
     dt.t_max,
     dt.t_excess,
