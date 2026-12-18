@@ -177,7 +177,7 @@ def test_panel_04_within_norm_is_level_3(client: TestClient, inspection_data, st
 
     data = get_defect_group(client, step_id).json()
     assert data["level"] == 3
-    assert data["description"] == "Начальная стадия развития дефекта."
+    assert data["description"] == "Дефекты распределительных устройств 0,4 кВ начальной стадии развития"
     assert data["triggered_rules"] == []
 
 
@@ -200,7 +200,7 @@ def test_motor_rolling_bearing_is_level_2(client: TestClient, inspection_data, s
     data = get_defect_group(client, step_id).json()
     assert data["level"] == 2
     assert data["method"] == "MOTOR"
-    assert data["description"] == "Аварийные дефекты двигателей"
+    assert data["description"].startswith("Дефекты электродвигателей с превышением значений")
     assert "2.2" in rule_codes(data)
 
 

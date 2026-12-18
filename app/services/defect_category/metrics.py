@@ -20,7 +20,7 @@ from typing import Any, Iterable, Mapping, Optional, Tuple
 THERMAL_ANOMALY = "Тепловая аномалия"
 
 LOW_LOAD_RATIO = 0.3  # Iраб < 0.3 Iном — низкая нагрузка
-MEDIUM_LOAD_RATIO = 0.6  # граница средней нагрузки (только для отображения)
+MEDIUM_LOAD_RATIO = 0.6  # Iраб >= 0.6 Iном — можно приводить к номинальному току
 
 _STICKER_NUMBER = re.compile(r"\d+")
 
@@ -182,31 +182,35 @@ class DefectMetrics:
         """measured_current < 0.3 * nominal_current (False, если токи не известны)."""
         return self.load_factor is not None and self.load_factor < LOW_LOAD_RATIO
 
+    def load_at_least(self, ratio: float) -> bool:
+        """measured_current >= ratio * nominal_current (False, если токи не известны)."""
+        return self.load_factor is not None and self.load_factor >= ratio
+
     @property
-    def current_ratio(self) -> float:
+    def current_margin_ratio(self) -> Optional[float]:
         """Iном / Iраб для приведения к номинальному току.
 
-        Если Iраб > Iном или токи не известны — считаем Iном = Iраб (коэффициент 1),
-        как в действующей методике.
+        Если Iраб >= Iном — считаем Iном = Iраб (коэффициент 1).
+        Если одного из токов нет — не считаем (None).
         """
         lf = self.load_factor
-        if lf is None or lf >= 1:
-            return 1.0
-        return 1.0 / lf
+        if lf is None:
+            return None
+        return 1.0 if lf >= 1 else 1.0 / lf
 
     @property
     def delta_t_with_nominal_current(self) -> Optional[float]:
         """delta_t_ambient * (Iном / Iраб)^2."""
-        if self.delta_t_ambient is None:
+        if self.delta_t_ambient is None or self.current_margin_ratio is None:
             return None
-        return self.delta_t_ambient * self.current_ratio**2
+        return self.delta_t_ambient * self.current_margin_ratio**2
 
     @property
     def delta_t_reference_with_half_nominal_current(self) -> Optional[float]:
         """delta_t_reference * (0.5 * Iном / Iраб)^2."""
-        if self.delta_t_reference is None:
+        if self.delta_t_reference is None or self.current_margin_ratio is None:
             return None
-        return self.delta_t_reference * (0.5 * self.current_ratio) ** 2
+        return self.delta_t_reference * (0.5 * self.current_margin_ratio) ** 2
 
     # ─── Рост за 3 месяца ───────────────────────────────────────────────
     @property
