@@ -9,15 +9,18 @@ from .base import (
     DELTA_T_REFERENCE_MAX,
     BaseCategoryChecker,
     Rule,
+    diff_ge,
     ge,
+    half_nominal_reference_ge,
+    nominal_excess_ge_allowed,
     unit_matches,
 )
 from .metrics import DefectMetrics
 
-CABLE_TERMINATION = re.compile(r"након|муфт", re.IGNORECASE)
+# Кабельные муфты: defect_type.short_name
+CABLE_JOINT = ("Каб. нак. (ПВХ)", "Каб. нак. (ПЭ)", "Каб. нак. (Резина)")
 SWITCHING = re.compile(r"выкл|обмот|тирист|диод|транзистор", re.IGNORECASE)
 INSULATION = re.compile(r"изоля|кабель", re.IGNORECASE)
-CONTACT = re.compile(r"контакт|конеч|коннектор", re.IGNORECASE)
 
 
 def _insulation_anomaly_ge(m: DefectMetrics, threshold: float) -> bool:
@@ -30,11 +33,11 @@ class Panel635Checker(BaseCategoryChecker):
     equipment_type_prefixes = ("Система возбуждения", "Ячейка КРУ 6-10 кВ")
     group_labels = {
         1: (
-            "Дефекты распределительных устройств 6-35 кВ с превышением наибольшей "
-            "допустимой температуры и требующие повышенного внимания."
+            "Дефекты распределительных устройств 6-35 кВ и систем возбуждения "
+            "генераторов с превышением значения наибольшей допустимой температуры"
         ),
-        2: ("Дефекты распределительных устройств 6-35 кВ с превышением наибольшей допустимой температуры"),
-        3: "Начальная стадия развития дефекта.",
+        2: "Развивающиеся дефекты распределительных устройств 6-35 кВ и систем возбуждения генераторов",
+        3: ("Дефекты распределительных устройств 6-35 кВ и систем возбуждения генераторов начальной стадии развития"),
     }
 
     def group1_rules(self) -> Sequence[Rule]:
@@ -47,13 +50,13 @@ class Panel635Checker(BaseCategoryChecker):
             ),
             Rule(
                 "1.3.1",
-                "delta_t_with_nominal_current >= t_excess",
-                lambda m: ge(m.delta_t_with_nominal_current, m.t_excess),
+                "Iраб >= 0.6 Iном и delta_t_with_nominal_current >= t_excess",
+                nominal_excess_ge_allowed,
             ),
             Rule(
                 "1.3.2",
-                "delta_t_reference_with_half_nominal_current >= 30",
-                lambda m: ge(m.delta_t_reference_with_half_nominal_current, DELTA_T_REFERENCE_MAX[1]),
+                "Iраб >= 0.3 Iном и delta_t_reference_with_half_nominal_current >= 30",
+                lambda m: half_nominal_reference_ge(m, DELTA_T_REFERENCE_MAX[1]),
             ),
             Rule(
                 "1.4",
@@ -62,8 +65,8 @@ class Panel635Checker(BaseCategoryChecker):
             ),
             Rule(
                 "1.5",
-                "наконечник/муфта: max(t_observed, t_sticker) >= 70",
-                lambda m: unit_matches(CABLE_TERMINATION, m) and ge(m.max_temp, 70),
+                "кабельная муфта: max(t_observed, t_sticker) >= 70",
+                lambda m: m.defect_type_short_name in CABLE_JOINT and ge(m.max_temp, 70),
             ),
             Rule(
                 "1.6",
@@ -83,9 +86,8 @@ class Panel635Checker(BaseCategoryChecker):
         return (
             Rule(
                 "2.1",
-                "контакт/конечник/коннектор: "
-                "max(delta_t_ambient, delta_t_ambient_indicator) >= 20 или delta_t_reference >= 20",
-                lambda m: unit_matches(CONTACT, m) and (ge(m.delta_t_ambient_max, 20) or ge(m.delta_t_reference, 20)),
+                "delta_t_reference >= 20 или max(delta_t_ambient, delta_t_ambient_indicator) - t_excess >= 20",
+                lambda m: ge(m.delta_t_reference, 20) or diff_ge(m.delta_t_ambient_max, m.t_excess, 20),
             ),
             Rule(
                 "2.2",
@@ -94,8 +96,8 @@ class Panel635Checker(BaseCategoryChecker):
             ),
             Rule(
                 "2.3",
-                "наконечник/муфта: max(t_observed, t_sticker) >= 60",
-                lambda m: unit_matches(CABLE_TERMINATION, m) and ge(m.max_temp, 60),
+                "кабельная муфта: max(t_observed, t_sticker) >= 60",
+                lambda m: m.defect_type_short_name in CABLE_JOINT and ge(m.max_temp, 60),
             ),
             Rule(
                 "2.4",

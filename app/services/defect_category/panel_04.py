@@ -10,6 +10,8 @@ from .base import (
     Rule,
     diff_ge,
     ge,
+    half_nominal_reference_ge,
+    nominal_excess_ge_allowed,
 )
 from .metrics import DefectMetrics
 
@@ -27,11 +29,14 @@ class Panel04Checker(BaseCategoryChecker):
     equipment_type_prefixes = ("Щит 0,4 кВ",)
     group_labels = {
         1: (
-            "Дефекты распределительных устройств 0,4 кВ с превышением наибольшей "
-            "допустимой температуры и требующие повышенного внимания."
+            "Дефекты распределительных устройств 0,4 кВ с превышением значения "
+            "наибольшей допустимой температуры на 30 и более градусов Цельсия"
         ),
-        2: ("Дефекты распределительных устройств 0,4 кВ с превышением наибольшей допустимой температуры"),
-        3: "Начальная стадия развития дефекта.",
+        2: (
+            "Дефекты распределительных устройств 0,4 кВ с превышением значения "
+            "наибольшей допустимой температуры менее чем на 30 градусов Цельсия"
+        ),
+        3: "Дефекты распределительных устройств 0,4 кВ начальной стадии развития",
     }
 
     def group1_rules(self) -> Sequence[Rule]:
@@ -64,12 +69,14 @@ class Panel04Checker(BaseCategoryChecker):
                 lambda m: ge(m.max_temp, m.t_max),
             ),
             Rule(
-                "2.2",
-                "delta_t_with_nominal_current >= t_excess или delta_t_reference_with_half_nominal_current >= 10",
-                lambda m: (
-                    ge(m.delta_t_with_nominal_current, m.t_excess)
-                    or ge(m.delta_t_reference_with_half_nominal_current, DELTA_T_REFERENCE_MAX[2])
-                ),
+                "2.2.1",
+                "Iраб >= 0.6 Iном и delta_t_with_nominal_current >= t_excess",
+                nominal_excess_ge_allowed,
+            ),
+            Rule(
+                "2.2.2",
+                "Iраб >= 0.3 Iном и delta_t_reference_with_half_nominal_current >= 30",
+                lambda m: half_nominal_reference_ge(m, DELTA_T_REFERENCE_MAX[1]),
             ),
             Rule(
                 "2.3",

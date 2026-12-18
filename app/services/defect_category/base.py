@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, ClassVar, Dict, List, Optional, Sequence, Tuple
 
-from .metrics import DefectMetrics
+from .metrics import LOW_LOAD_RATIO, MEDIUM_LOAD_RATIO, DefectMetrics
 
 GROWTH_3M_THRESHOLD = 20  # рост на 20 °C и более за 3 месяца
 # delta_t_reference_max_for_category_lvl из методики
@@ -25,6 +25,16 @@ def diff_ge(value: Optional[float], base: Optional[float], threshold: float) -> 
 
 def unit_matches(pattern: "re.Pattern[str]", m: DefectMetrics) -> bool:
     return bool(pattern.search(m.unit_name))
+
+
+def nominal_excess_ge_allowed(m: DefectMetrics) -> bool:
+    """Iраб >= 0.6 Iном и delta_t_with_nominal_current >= t_excess."""
+    return m.load_at_least(MEDIUM_LOAD_RATIO) and ge(m.delta_t_with_nominal_current, m.t_excess)
+
+
+def half_nominal_reference_ge(m: DefectMetrics, threshold: float) -> bool:
+    """Iраб >= 0.3 Iном и delta_t_reference_with_half_nominal_current >= threshold."""
+    return m.load_at_least(LOW_LOAD_RATIO) and ge(m.delta_t_reference_with_half_nominal_current, threshold)
 
 
 @dataclass(frozen=True)
