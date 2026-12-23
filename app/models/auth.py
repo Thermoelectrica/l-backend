@@ -20,7 +20,7 @@ def _check_password_bytes(password: str) -> str:
 
 
 # A password being set. Not used for login and old_password: existing passwords may be shorter.
-NewPassword = Annotated[str, Field(min_length=8), AfterValidator(_check_password_bytes)]
+NewPassword = Annotated[str, Field(min_length=6), AfterValidator(_check_password_bytes)]
 
 
 class Token(BaseModel):
