@@ -32,6 +32,7 @@ class Inspector(BaseModel):
     is_internal: bool = False
     # Internal only - excluded from API responses to prevent disclosure
     access_level: AccessLevel = Field(default=AccessLevel.READ, exclude=True)
+    is_admin: bool = Field(default=False, exclude=True)
     is_deleted: bool = False
     server_modified_at: datetime
 

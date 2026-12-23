@@ -19,6 +19,8 @@ from app.exceptions import (
 from app.logging_config import setup_logging
 from app.middleware.auth import AuthMiddleware
 from app.routers import (
+    admin_inspector,
+    admin_plant,
     auth,
     defect,
     defect_group,
@@ -148,6 +150,8 @@ async def root():
 
 app.include_router(auth.router)
 app.include_router(inspector.router)
+app.include_router(admin_inspector.router)
+app.include_router(admin_plant.router)
 app.include_router(image.router)
 app.include_router(log.router)
 app.include_router(sticker_type.router)

@@ -33,15 +33,17 @@ GRANT USAGE ON TYPE lesiv.defect_group_method TO l_app_role;
 -- Plant permissions
 -- ============================================================================
 
--- inspector_plant_access: SELECT, INSERT (access is granted when a user creates or claims a plant)
-GRANT SELECT, INSERT ON lesiv.inspector_plant_access TO l_app_role;
+-- inspector_plant_access: SELECT, INSERT (access is granted when a plant is created or by an administrator),
+-- DELETE (access is revoked by an administrator)
+GRANT SELECT, INSERT, DELETE ON lesiv.inspector_plant_access TO l_app_role;
 
 -- ============================================================================
 -- Inspector Aggregate
 -- ============================================================================
 
--- inspector: SELECT (auth queries), UPDATE (password change)
-GRANT SELECT, UPDATE ON lesiv.inspector TO l_app_role;
+-- inspector: SELECT (auth queries), INSERT (user creation by an administrator),
+-- UPDATE (password change, user management)
+GRANT SELECT, INSERT, UPDATE ON lesiv.inspector TO l_app_role;
 
 -- tokens: SELECT, INSERT, UPDATE, DELETE (auth operations and cleanup)
 GRANT SELECT, INSERT, UPDATE, DELETE ON lesiv.tokens TO l_app_role;

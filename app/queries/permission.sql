@@ -88,3 +88,33 @@ SELECT i.id, CAST(:plant_id AS uuid)
 FROM lesiv.inspector i
 WHERE i.access_level IN ('MODIFY', 'VERIFY') AND NOT i.is_deleted AND i.is_internal
 ON CONFLICT (inspector_id, plant_id) DO NOTHING;
+
+-- name: grant_all_plants_access(inspector_id)!
+-- Grant an inspector access to every plant that is not deleted
+INSERT INTO lesiv.inspector_plant_access (inspector_id, plant_id)
+SELECT CAST(:inspector_id AS integer), p.id
+FROM lesiv.plant p
+WHERE NOT p.is_deleted
+ON CONFLICT (inspector_id, plant_id) DO NOTHING;
+
+-- name: revoke_plant_access(inspector_id, plant_id)!
+-- Revoke plant access from an inspector
+DELETE FROM lesiv.inspector_plant_access
+WHERE inspector_id = :inspector_id AND plant_id = :plant_id;
+
+-- name: get_plants_for_admin()
+-- All plants regardless of access: an administrator picks from them what to grant
+SELECT id, name, is_deleted
+FROM lesiv.plant
+ORDER BY name, id;
+
+-- name: get_plants_of_inspector(inspector_id)
+-- Plants an inspector has access to
+SELECT p.id, p.name, p.is_deleted
+FROM lesiv.inspector_plant_access ipa
+JOIN lesiv.plant p ON p.id = ipa.plant_id
+WHERE ipa.inspector_id = :inspector_id
+ORDER BY p.name, p.id;
+
+-- name: plant_exists(plant_id)^
+SELECT EXISTS(SELECT 1 FROM lesiv.plant WHERE id = :plant_id) AS plant_exists;
