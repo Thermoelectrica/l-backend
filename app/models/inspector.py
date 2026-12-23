@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import List
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AccessLevel(str, Enum):
@@ -35,6 +35,18 @@ class Inspector(BaseModel):
     is_admin: bool = Field(default=False, exclude=True)
     is_deleted: bool = False
     server_modified_at: datetime
+
+
+class CurrentInspector(BaseModel):
+    """The current user as seen by themselves. Unlike Inspector, exposes the access rights"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    full_name: str
+    username: str
+    access_level: AccessLevel
+    is_admin: bool
 
 
 class InspectorListResponse(BaseModel):

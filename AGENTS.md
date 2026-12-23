@@ -147,6 +147,7 @@ PostgreSQL (схема lesiv)
 - Первый администратор назначается вручную: `UPDATE lesiv.inspector SET is_admin = TRUE, server_modified_at = CURRENT_TIMESTAMP WHERE username = '...'`. Остальных назначает администратор через API.
 - Доступ проверяет зависимость `require_admin` (`app/dependencies/auth.py`). Она намеренно строже `get_current_user`: `REQUIRE_AUTH=false` и `TRUST_INVALID_TOKENS=true` на неё не действуют, учётные данные S3-callback не принимаются (в них можно указать любой `inspector_id`).
 - Эндпоинты: `/admin/inspector` (список, создание, `PATCH`, сброс пароля, доступ к станциям) и `/admin/plant/all` (все станции — только `id`, `name`, `is_deleted`).
+- Клиент узнаёт свои права через `GET /inspector/me` (`access_level`, `is_admin`). Это только подсказка для интерфейса. В `/inspector/all` эти поля намеренно не отдаются.
 - `PATCH` меняет только переданные поля и, в отличие от агрегатов, **не использует оптимистичную блокировку**: побеждает последняя запись.
 - Последнего активного администратора нельзя разжаловать или деактивировать (409). Проверка блокирует строки всех администраторов; `lock_active_admin_ids` вызывается строго до `get_for_update`, иначе возможен deadlock.
 - Каждое изменение пишется в `lesiv.log` в той же транзакции (`entity_type = 'INSPECTOR'`, `inspector_id` — кто изменил, `entity_id` — кого). Пароли в журнал не попадают.

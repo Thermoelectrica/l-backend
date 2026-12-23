@@ -97,6 +97,7 @@ async def get_current_user(
                             username=inspector_with_password.username,
                             full_name=inspector_with_password.full_name,
                             access_level=inspector_with_password.access_level,
+                            is_admin=inspector_with_password.is_admin,
                             is_deleted=False,
                             server_modified_at=inspector_with_password.server_modified_at,
                         )
@@ -119,6 +120,7 @@ async def get_current_user(
                 username=inspector_with_password.username,
                 full_name=inspector_with_password.full_name,
                 access_level=inspector_with_password.access_level,  # Use access_level from database
+                is_admin=inspector_with_password.is_admin,
                 is_deleted=False,  # Default value since it's not in the auth query
                 server_modified_at=inspector_with_password.server_modified_at,
             )
