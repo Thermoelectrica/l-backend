@@ -1,11 +1,26 @@
 """Authentication models"""
 
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from app.models.inspector import AccessLevel
+
+# bcrypt refuses to hash anything longer
+MAX_PASSWORD_BYTES = 72
+
+
+def _check_password_bytes(password: str) -> str:
+    # The limit is in bytes: a Cyrillic letter takes two
+    if len(password.encode()) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"Password must not exceed {MAX_PASSWORD_BYTES} bytes in UTF-8")
+    return password
+
+
+# A password being set. Not used for login and old_password: existing passwords may be shorter.
+NewPassword = Annotated[str, Field(min_length=8), AfterValidator(_check_password_bytes)]
 
 
 class Token(BaseModel):
@@ -65,6 +80,7 @@ class InspectorWithPassword(BaseModel):
     username: str
     password_hash: str
     access_level: AccessLevel = AccessLevel.READ
+    is_admin: bool = False
     server_modified_at: datetime
 
 
@@ -72,5 +88,5 @@ class PasswordChangeRequest(BaseModel):
     """Request for a password change"""
 
     old_password: str = Field(..., min_length=1)
-    new_password: str = Field(..., min_length=1)
+    new_password: NewPassword
     device_id: str
