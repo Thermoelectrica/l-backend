@@ -284,7 +284,7 @@ def test_create_inspector_duplicate_username(client, admin_headers, created):
 @pytest.mark.parametrize(
     "override",
     [
-        {"password": "short"},
+        {"password": "x" * 5},
         {"password": "я" * 37},  # 37 characters, but 74 bytes
         {"username": "  "},
         {"access_level": "ADMIN"},
@@ -447,12 +447,20 @@ async def test_reset_password(client, db, admin_id, admin_headers, created):
     assert NEW_PASSWORD not in str(dict(entry))
 
 
+def test_shortest_allowed_password(client, admin_headers, created):
+    """Test that a password of 6 characters is accepted and can be used to log in"""
+    url = f"/admin/inspector/by_id/{created['id']}/reset-password"
+    response = client.post(url, json={"new_password": "abc123"}, headers=admin_headers)
+    assert response.is_success
+    assert login(client, created["username"], "abc123").status_code == 200
+
+
 def test_password_rules_apply_to_own_password_change(client, created):
     """Test that /auth/change-password follows the same rules for new passwords"""
     token = login(client, created["username"], PASSWORD).json()["access_token"]
     response = client.post(
         "/auth/change-password",
-        json={"old_password": PASSWORD, "new_password": "short", "device_id": str(uuid4())},
+        json={"old_password": PASSWORD, "new_password": "x" * 5, "device_id": str(uuid4())},
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 422
@@ -514,9 +522,9 @@ def test_admin_sees_all_plants(client, admin_headers, plant_id):
     "url,body",
     [
         ("/auth/login", {"username": "x", "password": "SECRET-VALUE"}),
-        ("/auth/change-password", {"old_password": "SECRET-VALUE", "new_password": "SECRET"}),
-        ("/admin/inspector", {**POST_BODY_TEMPLATE, "password": "SECRET"}),
-        ("/admin/inspector/by_id/1/reset-password", {"new_password": "SECRET"}),
+        ("/auth/change-password", {"old_password": "SECRET-VALUE", "new_password": "SECRET" * 13}),
+        ("/admin/inspector", {**POST_BODY_TEMPLATE, "password": "SECRET" * 13}),
+        ("/admin/inspector/by_id/1/reset-password", {"new_password": "SECRET" * 13}),
     ],
 )
 def test_validation_errors_do_not_log_secrets(client, admin_headers, caplog, url, body):
