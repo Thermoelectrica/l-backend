@@ -183,6 +183,52 @@ async def test_deleted_admin_is_rejected(client, db, admin_id, admin_headers):
 
 
 # ============================================================================
+# Current user
+# ============================================================================
+
+
+async def test_me_shows_own_rights(client, db, admin_id, admin_headers):
+    """Test that users learn their own rights, and that a demotion is visible with the same token"""
+    response = client.get("/inspector/me", headers=admin_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["username"].startswith("admin_test_")
+    assert data == {
+        "id": admin_id,
+        "full_name": "Test Admin",
+        "username": data["username"],
+        "access_level": "READ",
+        "is_admin": True,
+    }
+
+    await db.execute("UPDATE lesiv.inspector SET is_admin = FALSE WHERE id = $1", admin_id)
+    assert client.get("/inspector/me", headers=admin_headers).json()["is_admin"] is False
+
+
+def test_me_for_non_admin(client):
+    """Test that the highest access level is not reported as administrator rights"""
+    data = client.get("/inspector/me", headers=auth_headers(5, "VERIFY")).json()
+    assert (data["id"], data["access_level"], data["is_admin"]) == (5, "VERIFY", False)
+
+
+def test_me_requires_authentication(client):
+    """Test 401 without a token"""
+    settings.require_auth = True
+    try:
+        assert client.get("/inspector/me").status_code == 401
+    finally:
+        settings.require_auth = False
+
+
+def test_admins_are_not_exposed_to_other_users(client, admin_id):
+    """Test that the common inspector list does not reveal who the administrators are"""
+    items = client.get("/inspector/all").json()["items"]
+    inspector = next((x for x in items if x["id"] == admin_id), None)
+    assert inspector is not None
+    assert "is_admin" not in inspector
+
+
+# ============================================================================
 # Create and read
 # ============================================================================
 
