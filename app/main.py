@@ -22,6 +22,8 @@ from app.routers import (
     admin_inspector,
     admin_plant,
     auth,
+    checklist_state,
+    checklist_template,
     defect,
     defect_group,
     defect_type,
@@ -158,10 +160,12 @@ app.include_router(sticker_type.router)
 app.include_router(equipment_type.router)
 app.include_router(facility_template.router)
 app.include_router(defect_type.router)
+app.include_router(checklist_template.router)
 app.include_router(plant.router)
 app.include_router(equipment.router)
 app.include_router(entity_property.router)
 app.include_router(inspection.router)
+app.include_router(checklist_state.router)
 app.include_router(iesk_inspection.router)
 app.include_router(inspection_schedule.router)
 app.include_router(defect.router)
