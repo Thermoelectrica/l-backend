@@ -9,8 +9,6 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 
-OPTIONS = {"options": [{"value": 1, "label": "Норма"}, {"value": "NA", "label": "Неприменимо"}]}
-
 
 @pytest.fixture
 def code():
@@ -35,7 +33,7 @@ def _find_template(client: TestClient, template_id: int, **params) -> dict | Non
 async def test_get_all_checklist_templates(client: TestClient, create_checklist_template, code):
     """A template is returned with its items in order, parameters are flattened into items"""
     template_id = await create_checklist_template(
-        [(f"{code}_b", "CHOICE", OPTIONS), (f"{code}_a", "DECIMAL", {"min": -50, "max": 150.5, "unit": "°C"})],
+        [(f"{code}_b", "CONDITION", {}), (f"{code}_a", "DECIMAL", {"min": -50, "max": 150.5, "unit": "°C"})],
         name="Осмотр трансформатора",
         equipment_type_id=1,
     )
@@ -50,8 +48,8 @@ async def test_get_all_checklist_templates(client: TestClient, create_checklist_
         {
             "code": f"{code}_b",
             "name": f"Label {code}_b",
-            "value_type": "CHOICE",
-            "config": OPTIONS,
+            "value_type": "CONDITION",
+            "config": {},
             "sort_order": 1,
             "is_required": False,
             "is_deleted": False,
@@ -113,10 +111,6 @@ async def test_modified_since(client: TestClient, create_checklist_template, cod
 @pytest.mark.parametrize(
     "value_type, config",
     [
-        ("CHOICE", {}),
-        ("CHOICE", {"options": {"1": "Норма"}}),
-        ("CHOICE", {"options": [1, 2, 3]}),
-        ("CHOICE", {"options": [{"value": 1, "label": "ok"}, {"label": "no value"}]}),
         ("INTEGER", {"min": "0"}),
         ("DECIMAL", {"max": "10"}),
         ("TEXT", []),

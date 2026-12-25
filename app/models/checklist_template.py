@@ -14,7 +14,7 @@ class ChecklistValueType(str, Enum):
     app.services.checklist_validator.
     """
 
-    CHOICE = "CHOICE"
+    CONDITION = "CONDITION"  # 1 = normal, 2 = warning, 3 = danger, the same scale as IESK marks
     INTEGER = "INTEGER"
     DECIMAL = "DECIMAL"
     BOOLEAN = "BOOLEAN"
@@ -27,7 +27,7 @@ class ChecklistTemplateItem(BaseModel):
     code: str
     name: str
     value_type: ChecklistValueType
-    # CHOICE: {"options": [{"value": 1, "label": "..."}]}; INTEGER, DECIMAL: optional min, max, unit
+    # INTEGER, DECIMAL: optional min, max, unit; not used by other types
     config: dict[str, Any] = Field(default_factory=dict)
     sort_order: int
     is_required: bool = False

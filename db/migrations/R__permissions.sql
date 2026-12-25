@@ -28,7 +28,7 @@ GRANT USAGE ON TYPE lesiv.entity_type TO l_app_role;
 GRANT USAGE ON TYPE lesiv.plant_extension_type TO l_app_role;
 -- Added in V28__defect_group_calculation.sql
 GRANT USAGE ON TYPE lesiv.defect_group_method TO l_app_role;
--- Added in V30__checklist.sql
+-- Added in V30__checklist.sql, checklist_value_type is recreated in V31__checklist_condition.sql
 GRANT USAGE ON TYPE lesiv.checklist_value_type TO l_app_role;
 GRANT USAGE ON TYPE lesiv.checklist_input_by TO l_app_role;
 

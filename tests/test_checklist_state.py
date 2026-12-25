@@ -11,8 +11,6 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.services.auth import AuthService
 
-OPTIONS = {"options": [{"value": 1, "label": "1"}, {"value": 2, "label": "2"}, {"value": "NA", "label": "N/A"}]}
-
 
 @pytest.fixture
 def plant_id():
@@ -44,7 +42,7 @@ def locks():
 async def template_id(
     create_checklist_template, oil_level, locks, plant_id, facility_id, equipment_id, seed_test_equipment
 ):
-    return await create_checklist_template([(oil_level, "CHOICE", OPTIONS), (locks, "CHOICE", OPTIONS)], plant_id)
+    return await create_checklist_template([(oil_level, "CONDITION", {}), (locks, "CONDITION", {})], plant_id)
 
 
 @pytest.fixture
@@ -115,8 +113,8 @@ def test_null_and_missing_do_not_hide_earlier_answer(client: TestClient, plant_i
     put_checklist(10, {oil_level: None, locks: 2})
     assert _get_state(client, plant_id) == {oil_level: (2, 1), locks: (2, 10)}
 
-    put_checklist(11, {locks: "NA"})
-    assert _get_state(client, plant_id) == {oil_level: (2, 1), locks: ("NA", 11)}
+    put_checklist(11, {locks: 3})
+    assert _get_state(client, plant_id) == {oil_level: (2, 1), locks: (3, 11)}
 
 
 def test_older_inspection_synced_later_does_not_win(client: TestClient, plant_id, oil_level, locks, put_checklist):
@@ -143,10 +141,18 @@ async def test_answers_from_different_templates_are_combined(
     client: TestClient, plant_id, oil_level, locks, put_checklist, create_checklist_template
 ):
     """The same code means the same parameter in every template"""
-    other_template_id = await create_checklist_template([(oil_level, "CHOICE", OPTIONS)], plant_id)
+    other_template_id = await create_checklist_template([(oil_level, "CONDITION", {})], plant_id)
     put_checklist(1, {oil_level: 1, locks: 1})
     put_checklist(2, {oil_level: 2}, template_id=other_template_id)
     assert _get_state(client, plant_id) == {oil_level: (2, 2), locks: (1, 1)}
+
+
+async def test_text_answer(client: TestClient, plant_id, oil_level, put_checklist, create_checklist_template):
+    """A string is returned as is, without JSON quotes"""
+    note = f"note_{uuid4().hex}"
+    text_template_id = await create_checklist_template([(note, "TEXT", {})], plant_id)
+    put_checklist(1, {note: "NA"}, template_id=text_template_id)
+    assert _get_state(client, plant_id) == {note: ("NA", 1)}
 
 
 async def test_state_is_separate_for_equipment(
