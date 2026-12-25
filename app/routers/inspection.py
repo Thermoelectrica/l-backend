@@ -105,17 +105,24 @@ async def upsert_inspection(
       - Marks extra child entities as deleted
     - Never allows "stealing" child entities from other inspections
     - Pessimistic lock: Only the user who created the inspection can modify it
-    - Permission: User must have access to the plant
+    - Permission: User must have access to the plant of the equipment
+      (and to the plant the inspection currently belongs to, if it exists)
     """
     try:
         async with conn.transaction():
             # Check access level (INSPECT required)
             permission_service.require_access_level(AccessLevel.INSPECT)
 
-            # Check plant access via inspection
-            plant_id = await permission_service.get_plant_id_from_inspection(inspection.id)
+            # Check access to the plant of the equipment in the request: a new inspection is not stored yet,
+            # and an existing one must not be moved into a plant the user has no access to
+            plant_id = await permission_service.get_plant_id_from_equipment(inspection.equipment_id)
             if plant_id:
                 await permission_service.require_plant_access(plant_id)
+
+            # Check access to the plant an existing inspection currently belongs to
+            current_plant_id = await permission_service.get_plant_id_from_inspection(inspection.id)
+            if current_plant_id and current_plant_id != plant_id:
+                await permission_service.require_plant_access(current_plant_id)
 
             # Validate ownership before saving
             await ownership_validator.validate_inspection_ownership(inspection)
