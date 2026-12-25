@@ -28,20 +28,25 @@ GRANT USAGE ON TYPE lesiv.entity_type TO l_app_role;
 GRANT USAGE ON TYPE lesiv.plant_extension_type TO l_app_role;
 -- Added in V28__defect_group_calculation.sql
 GRANT USAGE ON TYPE lesiv.defect_group_method TO l_app_role;
+-- Added in V30__checklist.sql, checklist_value_type is recreated in V31__checklist_condition.sql
+GRANT USAGE ON TYPE lesiv.checklist_value_type TO l_app_role;
+GRANT USAGE ON TYPE lesiv.checklist_input_by TO l_app_role;
 
 -- ============================================================================
 -- Plant permissions
 -- ============================================================================
 
--- inspector_plant_access: SELECT, INSERT (access is granted when a user creates or claims a plant)
-GRANT SELECT, INSERT ON lesiv.inspector_plant_access TO l_app_role;
+-- inspector_plant_access: SELECT, INSERT (access is granted when a plant is created or by an administrator),
+-- DELETE (access is revoked by an administrator)
+GRANT SELECT, INSERT, DELETE ON lesiv.inspector_plant_access TO l_app_role;
 
 -- ============================================================================
 -- Inspector Aggregate
 -- ============================================================================
 
--- inspector: SELECT (auth queries), UPDATE (password change)
-GRANT SELECT, UPDATE ON lesiv.inspector TO l_app_role;
+-- inspector: SELECT (auth queries), INSERT (user creation by an administrator),
+-- UPDATE (password change, user management)
+GRANT SELECT, INSERT, UPDATE ON lesiv.inspector TO l_app_role;
 
 -- tokens: SELECT, INSERT, UPDATE, DELETE (auth operations and cleanup)
 GRANT SELECT, INSERT, UPDATE, DELETE ON lesiv.tokens TO l_app_role;
@@ -158,6 +163,19 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection TO l_app_role;
 
 -- iesk_inspection_image_link: SELECT, INSERT, UPDATE (logical deletion only)
 GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection_image_link TO l_app_role;
+
+-- ============================================================================
+-- Checklists (V30__checklist.sql)
+-- ============================================================================
+
+-- Dictionaries and assignments: SELECT only (managed by hand-written SQL)
+GRANT SELECT ON lesiv.checklist_parameter TO l_app_role;
+GRANT SELECT ON lesiv.checklist_template TO l_app_role;
+GRANT SELECT ON lesiv.checklist_template_item TO l_app_role;
+GRANT SELECT ON lesiv.plant_checklist_template TO l_app_role;
+
+-- inspection_step_checklist: SELECT, INSERT, UPDATE (one row per inspection step, upserted)
+GRANT SELECT, INSERT, UPDATE ON lesiv.inspection_step_checklist TO l_app_role;
 
 -- ============================================================================
 -- Image Aggregate

@@ -1,5 +1,6 @@
 """Authentication dependencies for FastAPI"""
 
+import logging
 from datetime import datetime, timezone
 from typing import Annotated, Optional
 
@@ -12,6 +13,8 @@ from app.database import get_db_connection
 from app.models.auth import TokenPayload
 from app.models.inspector import Inspector
 from app.services.auth import AuthService
+
+logger = logging.getLogger(__name__)
 
 # Support both Authorization header and X-Auth-Token header
 security = HTTPBearer(auto_error=False)
@@ -94,6 +97,7 @@ async def get_current_user(
                             username=inspector_with_password.username,
                             full_name=inspector_with_password.full_name,
                             access_level=inspector_with_password.access_level,
+                            is_admin=inspector_with_password.is_admin,
                             is_deleted=False,
                             server_modified_at=inspector_with_password.server_modified_at,
                         )
@@ -116,6 +120,7 @@ async def get_current_user(
                 username=inspector_with_password.username,
                 full_name=inspector_with_password.full_name,
                 access_level=inspector_with_password.access_level,  # Use access_level from database
+                is_admin=inspector_with_password.is_admin,
                 is_deleted=False,  # Default value since it's not in the auth query
                 server_modified_at=inspector_with_password.server_modified_at,
             )
@@ -136,6 +141,45 @@ async def get_current_user(
         full_name="Anonymous User",
         is_deleted=False,
         server_modified_at=datetime.now(timezone.utc),
+    )
+
+
+async def require_admin(
+    credentials: Annotated[Optional[HTTPAuthorizationCredentials], Depends(security)],
+    x_auth_token: Annotated[Optional[str], Depends(x_auth_token_header)],
+    conn: Annotated[asyncpg.Connection, Depends(get_db_connection)],
+) -> Inspector:
+    """
+    Dependency for the /admin API: the caller must be an active administrator.
+
+    Deliberately stricter than get_current_user, because user management gives control over
+    every account. REQUIRE_AUTH=false and TRUST_INVALID_TOKENS=true have no effect here:
+    anonymous callers, expired tokens and S3 callback credentials are always rejected.
+
+    Raises:
+        HTTPException: 401 without a valid token, 403 if the user is not an administrator
+    """
+    token = credentials.credentials if credentials else extract_token_from_x_auth_header(x_auth_token)
+    inspector = await auth_service.get_inspector_by_valid_jwt(conn, token) if token else None
+
+    if inspector is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing authentication credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not inspector.is_admin:
+        logger.warning(f"Access denied: inspector {inspector.id} attempted an operation requiring an administrator")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Administrator rights required")
+
+    return Inspector(
+        id=inspector.id,
+        username=inspector.username,
+        full_name=inspector.full_name,
+        access_level=inspector.access_level,
+        is_admin=inspector.is_admin,
+        server_modified_at=inspector.server_modified_at,
     )
 
 

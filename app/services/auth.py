@@ -351,6 +351,19 @@ class AuthService:
 
         return await self.repository.get_inspector_by_id(conn, payload.sub)
 
+    async def get_inspector_by_valid_jwt(self, conn, token: str) -> Optional[InspectorWithPassword]:
+        """
+        Get inspector strictly from a valid, unexpired JWT.
+
+        Unlike get_current_inspector, S3 callback credentials are not accepted: they carry
+        an arbitrary inspector_id, so whoever holds them could act as any user.
+        """
+        payload = self._jwt_verify_access_token(token)
+        if not payload:
+            return None
+
+        return await self.repository.get_inspector_by_id(conn, payload.sub)
+
     async def change_password(
         self,
         conn,

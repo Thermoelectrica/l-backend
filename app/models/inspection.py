@@ -6,7 +6,7 @@ from enum import Enum
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator
 
 
 class InspectionStatus(str, Enum):
@@ -32,6 +32,30 @@ class StepStatus(str, Enum):
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
     FORCE_COMPLETED = "FORCE_COMPLETED"
+
+
+class ChecklistInputBy(str, Enum):
+    """
+    How the equipment was selected when the checklist was filled in.
+    Mirrors the PostgreSQL enum lesiv.checklist_input_by.
+    """
+
+    UI = "UI"
+    QR = "QR"
+    NFC = "NFC"
+
+
+# Scalar answer to a checklist item. The type depends on the parameter and is checked by ChecklistValidator.
+ChecklistAnswer = bool | int | FiniteFloat | str | None
+
+
+class StepChecklist(BaseModel):
+    """Checklist filled in within an inspection step (child entity)"""
+
+    template_id: int = Field(ge=1, le=2**31 - 1)  # PostgreSQL INTEGER
+    input_by: Optional[ChecklistInputBy] = None
+    # Keys are lesiv.checklist_parameter.code. None or a missing key means "not checked this time".
+    answers: dict[str, ChecklistAnswer] = Field(default_factory=dict)
 
 
 class ImageLink(BaseModel):
@@ -70,6 +94,9 @@ class InspectionStep(BaseModel):
     step_status: Optional[StepStatus] = None
     is_deleted: bool = False
     image_links: list[ImageLink] = Field(default_factory=list)
+    # None in PUT means the client did not send a checklist (older versions do not know the field):
+    # the stored one is kept. A checklist that is sent replaces the stored one completely.
+    checklist: Optional[StepChecklist] = None
 
     @field_validator("t_observed")
     @classmethod
