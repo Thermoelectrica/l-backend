@@ -79,7 +79,7 @@ PostgreSQL (схема lesiv)
 - Внешний ключ должен называться `referenced_table_name_id`, например `plant_id`, `inspector_id`
 - Ссылка на родителя в той же таблице должна называться `parent_id`
 - Корни агрегата и их долчерние сущности используют UUID в качестве PK: `plant`, `facility`, `equipment`, `equipment_control_point`, `equipment_defect`, `inspection`, `inspection_step`, `image`. Агрегаты создаются в клиентских приложениях, поэтому использовать SERIAL невозможно.
-- Справочники используют SERIAL в качестве PK: `inspector`, `sticker_type`, `equipment_type`, `facility_template`, `defect_type`. Справочники управляются централизовано.
+- Справочники используют SERIAL в качестве PK: `inspector`, `sticker_type`, `equipment_type`, `facility_template`, `defect_type`, `checklist_parameter`, `checklist_template`. Справочники управляются централизовано.
 - **Внешние ключи в БД создаются только внутри агрегата**, не между агрегатами. Ссылки между агрегатами — через поле без FK (например, `equipment.facility_id` ссылается на `facility`, но FK не объявлен).
 
 ### 3.2 Миграции
@@ -268,6 +268,8 @@ PostgreSQL (схема lesiv)
   - Equipment с is_container=True это "папка"
   - Inspection = осмотр
   - Express inspection = экспресс-осмотр, облегчённая процедура осмотра (флаг `inspection.is_express`)
+  - Checklist = настраиваемый чек-лист в шаге осмотра (`inspection_step_checklist`, поле `steps[].checklist`). Состоит из параметров (`checklist_parameter`), собранных в шаблон (`checklist_template`); шаблоны назначаются станциям. Справочники и назначения меняются только вручную написанным SQL — правила в [`docs/checklist/plan.md`](docs/checklist/plan.md), §2.4. К IESK-осмотрам отношения не имеет
+  - Checklist state = последний непустой ответ по каждому параметру оборудования, вычисляется по всем осмотрам (`/checklist-state`), нигде не хранится
   - Sticker = термоиндикаторная наклейка или просто ТИН
 
 ---

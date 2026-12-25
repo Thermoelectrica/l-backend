@@ -1,11 +1,19 @@
 -- name: get_by_id(id)^
 -- Get plant by ID
 -- extensions are the enabled lesiv.plant_extension flags (read-only for clients)
+-- checklist_template_ids are the assigned templates that are not retired (read-only for clients)
 SELECT p.id, p.name, p.claimed_by_device_id, p.claimed_by_user_id, p.claimed_at, p.is_deleted, p.server_modified_at,
     p.created_by_user_id,
     ARRAY(
         SELECT pe.extension_type::text FROM lesiv.plant_extension pe WHERE pe.plant_id = p.id ORDER BY pe.extension_type
-    ) AS extensions
+    ) AS extensions,
+    ARRAY(
+        SELECT pct.checklist_template_id
+        FROM lesiv.plant_checklist_template pct
+        JOIN lesiv.checklist_template ct ON ct.id = pct.checklist_template_id
+        WHERE pct.plant_id = p.id AND NOT ct.is_deleted
+        ORDER BY pct.checklist_template_id
+    ) AS checklist_template_ids
 FROM lesiv.plant p
 WHERE p.id = :id;
 
@@ -53,11 +61,19 @@ WHERE id = :facility_id;
 -- Get all plants (lightweight list)
 -- :modified_since defaults to 1790-01-01 - only return plants modified after that timestamp
 -- extensions are the enabled lesiv.plant_extension flags (read-only for clients)
+-- checklist_template_ids are the assigned templates that are not retired (read-only for clients)
 SELECT p.id, p.name, p.is_deleted, p.claimed_by_device_id, p.claimed_by_user_id, p.claimed_at, p.server_modified_at,
     p.created_by_user_id,
     ARRAY(
         SELECT pe.extension_type::text FROM lesiv.plant_extension pe WHERE pe.plant_id = p.id ORDER BY pe.extension_type
-    ) AS extensions
+    ) AS extensions,
+    ARRAY(
+        SELECT pct.checklist_template_id
+        FROM lesiv.plant_checklist_template pct
+        JOIN lesiv.checklist_template ct ON ct.id = pct.checklist_template_id
+        WHERE pct.plant_id = p.id AND NOT ct.is_deleted
+        ORDER BY pct.checklist_template_id
+    ) AS checklist_template_ids
 FROM lesiv.plant p
 WHERE p.server_modified_at > :modified_since
 ORDER BY p.server_modified_at;

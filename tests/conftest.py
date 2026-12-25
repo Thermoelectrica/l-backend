@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures"""
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -215,6 +216,63 @@ async def grant_plant_access():
             await conn.close()
 
     return _grant_access
+
+
+@pytest_asyncio.fixture(scope="function")
+async def create_checklist_template():
+    """
+    Helper fixture to create checklist templates directly in the DB (the app only reads them).
+    Parameters are shared by all templates, so tests must use unique codes.
+    """
+
+    async def _create(parameters, plant_id=None, name="Test Checklist", equipment_type_id=None) -> int:
+        """
+        Create a template and optionally assign it to a plant.
+
+        Args:
+            parameters: list of (code, value_type, config); an existing parameter is reused as is
+        """
+        conn = await asyncpg.connect(settings.get_database_url())
+        try:
+            async with conn.transaction():
+                template_id = await conn.fetchval(
+                    "INSERT INTO lesiv.checklist_template (name, equipment_type_id) VALUES ($1, $2) RETURNING id",
+                    name,
+                    equipment_type_id,
+                )
+                for sort_order, (code, value_type, config) in enumerate(parameters, start=1):
+                    await conn.execute(
+                        """
+                        INSERT INTO lesiv.checklist_parameter (code, name, value_type, config)
+                        VALUES ($1, $2, $3, $4)
+                        ON CONFLICT (code) DO NOTHING
+                        """,
+                        code,
+                        f"Label {code}",
+                        value_type,
+                        json.dumps(config),
+                    )
+                    await conn.execute(
+                        """
+                        INSERT INTO lesiv.checklist_template_item
+                            (checklist_template_id, checklist_parameter_id, sort_order)
+                        SELECT $1, id, $3 FROM lesiv.checklist_parameter WHERE code = $2
+                        """,
+                        template_id,
+                        code,
+                        sort_order,
+                    )
+                if plant_id:
+                    await conn.execute(
+                        "INSERT INTO lesiv.plant_checklist_template (plant_id, checklist_template_id) VALUES ($1, $2)",
+                        plant_id,
+                        template_id,
+                    )
+            return template_id
+        finally:
+            await conn.close()
+
+    return _create
 
 
 @pytest.fixture(scope="function")
