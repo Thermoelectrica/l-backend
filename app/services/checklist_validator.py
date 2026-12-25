@@ -6,6 +6,8 @@ from app.models.checklist_template import ChecklistTemplateItem, ChecklistValueT
 from app.models.inspection import ChecklistAnswer, Inspection
 from app.repositories.checklist_template import ChecklistTemplateRepository
 
+CONDITIONS = (1, 2, 3)  # normal, warning, danger
+
 
 def _find_range_error(config: dict[str, Any], value: int | float) -> str | None:
     minimum, maximum = config.get("min"), config.get("max")
@@ -19,12 +21,9 @@ def _find_range_error(config: dict[str, Any], value: int | float) -> str | None:
 def _find_answer_error(item: ChecklistTemplateItem, value: ChecklistAnswer) -> str | None:
     """Return a description of the problem, None if the answer is valid"""
     match item.value_type:
-        case ChecklistValueType.CHOICE:
-            # Types are compared too: in Python 1 == True == 1.0, but these are different answers
-            options = [option["value"] for option in item.config["options"]]
-            if not any(type(option) is type(value) and option == value for option in options):
-                return f"must be one of {options}"
-            return None
+        case ChecklistValueType.CONDITION:
+            # The type is checked too: in Python 1 == True == 1.0, but these are different answers
+            return None if type(value) is int and value in CONDITIONS else f"must be one of {CONDITIONS}"
 
         # bool is a subclass of int, so it is excluded explicitly
         case ChecklistValueType.INTEGER:

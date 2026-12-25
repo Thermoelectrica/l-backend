@@ -31,9 +31,11 @@ Templates are managed by hand-written SQL, the application only reads them.
 
 ### 2.1 `V30__checklist.sql`: dictionaries
 
+Shown as they are after `V31__checklist_condition.sql`, which replaced the value type `CHOICE` with `CONDITION`.
+
 ```sql
 -- Mirrored by app.models.checklist_template.ChecklistValueType
-CREATE TYPE lesiv.checklist_value_type AS ENUM ('CHOICE', 'INTEGER', 'DECIMAL', 'BOOLEAN', 'TEXT');
+CREATE TYPE lesiv.checklist_value_type AS ENUM ('CONDITION', 'INTEGER', 'DECIMAL', 'BOOLEAN', 'TEXT');
 
 -- A parameter is shared by all templates: the same code always means the same thing on the same scale,
 -- so answers given through different templates can be combined into the latest state.
@@ -47,13 +49,6 @@ CREATE TABLE lesiv.checklist_parameter (
     CONSTRAINT chk_checklist_parameter_code CHECK (code ~ '^[a-z][a-z0-9_]*$'),
     CONSTRAINT chk_checklist_parameter_config CHECK (jsonb_typeof(config) = 'object'),
     -- config is written by hand, so mistakes that would break the validation of answers are rejected here
-    CONSTRAINT chk_checklist_parameter_options CHECK (
-        value_type <> 'CHOICE'
-        OR (
-            COALESCE(jsonb_typeof(config -> 'options'), '') = 'array'
-            AND NOT jsonb_path_exists(config, '$.options[*] ? (!exists(@.value))')
-        )
-    ),
     CONSTRAINT chk_checklist_parameter_range CHECK (
         COALESCE(jsonb_typeof(config -> 'min'), 'number') = 'number'
         AND COALESCE(jsonb_typeof(config -> 'max'), 'number') = 'number'
@@ -98,9 +93,12 @@ CREATE TABLE lesiv.plant_checklist_template (
 
 | `value_type` | `config` | Answer |
 |---|---|---|
-| `CHOICE` | `{"options": [{"value": 1, "label": "..."}, {"value": "NA", "label": "..."}]}` | the `value` of an option |
+| `CONDITION` | `{}` | `1` = normal, `2` = warning, `3` = danger |
 | `INTEGER`, `DECIMAL` | `{"min": 0, "max": 120, "unit": "°C"}`, all keys optional | number |
 | `BOOLEAN`, `TEXT` | `{}` | boolean / string |
+
+`CONDITION` uses the same scale as IESK marks and is shown with the same coloured selector. Its labels and colours are
+fixed in the app, so there is nothing to configure. A type with its own list of options can be added later if needed.
 
 ### 2.2 `V30__checklist.sql`: answers
 
@@ -128,9 +126,9 @@ CREATE TABLE lesiv.inspection_step_checklist (
 
 ### 2.4 Rules for editing dictionaries
 
-1. A parameter's `code`, `value_type` and the meaning of its options never change. A different scale is a new parameter.
-2. Labels can be corrected, options can be added, and `min`/`max` can be widened. Never remove an option or narrow a
-   range: saved answers outside it would be rejected (400) when their inspection is edited again.
+1. A parameter's `code`, `value_type` and meaning never change. A different scale is a new parameter.
+2. Labels can be corrected and `min`/`max` can be widened. Never narrow a range: saved answers outside it would be
+   rejected (400) when their inspection is edited again.
 3. Items are removed from a template with `is_deleted = TRUE`, never physically.
 4. Any change to a template, its items or their parameters must also set `server_modified_at = CURRENT_TIMESTAMP`
    on **every affected template**. Otherwise clients using `modified_since` will not receive it.
@@ -153,8 +151,8 @@ Retired templates and items are returned with `is_deleted: true`, because old an
     "items": [{
       "code": "oil_level",
       "name": "Уровень масла",
-      "value_type": "CHOICE",
-      "config": {"options": [{"value": 1, "label": "1"}, {"value": 2, "label": "2"}, {"value": 3, "label": "3"}]},
+      "value_type": "CONDITION",
+      "config": {},
       "sort_order": 1,
       "is_required": false,
       "is_deleted": false
@@ -209,7 +207,7 @@ Validation of a checklist that is sent:
 | Case | Result |
 |---|---|
 | Unknown `template_id`, or a code that is not in the template | 400 |
-| Wrong value type, unknown option, number outside `min`/`max` | 400 |
+| Wrong value type, `CONDITION` other than 1, 2 or 3, number outside `min`/`max` | 400 |
 | Answer is an object or array, unknown `input_by`, `template_id` outside the `INTEGER` range | 422 |
 | Retired template or item | accepted |
 | Template not assigned to the plant, or for another equipment type | accepted |
@@ -262,7 +260,6 @@ already decoded. Casting to text lets the repository always call `json.loads`.
 Rules shared with mobile, which calculates the state locally to include unsynced inspections:
 
 - `null` or a missing code means "not checked this time" and never clears an earlier answer.
-- "Not applicable" must be an explicit option.
 - The order is by `step.started_at` (device clock), not `server_modified_at`.
 
 There is no `modified_since`: the result is derived, and deleting an inspection can bring back an older answer.
@@ -306,14 +303,14 @@ the mobile team first.
 - Inspection: every row of the §3.3 validation table; answers round-trip for each type; 409 on a stale version.
 - **Old client:** `PUT` without `checklist` keeps the stored checklist.
 - State: null falls back to an earlier answer; deleted inspection and step ignored; an older inspection synced later
-  does not win; answers from two templates are combined; string option (`"NA"`).
+  does not win; answers from two templates are combined.
 - Access: no plant access → 403; `READ` cannot write.
 - Existing `test_iesk_inspection.py` passes without changes.
 
 ## 5. Rollout
 
 1. **Prepare:** agree [api-contract.md](api-contract.md) with mobile.
-2. **Backend:** `V30`, API, tests. The dictionaries are empty, so nothing changes for current apps.
+2. **Backend:** `V30`, `V31`, API, tests. The dictionaries are empty, so nothing changes for current apps.
 3. **Mobile:** form rendered from the template, tolerant of unknown `value_type`; local latest state; one full
    inspection download after the app update (contract §6.2). The form is offered when the plant has
    `checklist_template_ids`, independently of the `IESK` extension.
@@ -322,8 +319,7 @@ the mobile team first.
    BEGIN;
 
    INSERT INTO lesiv.checklist_parameter (code, name, value_type, config) VALUES
-       ('oil_level', 'Уровень масла', 'CHOICE',
-        '{"options": [{"value": 1, "label": "Норма"}, {"value": 2, "label": "Ниже нормы"}]}'),
+       ('oil_level', 'Уровень масла', 'CONDITION', '{}'),
        ('oil_temp', 'Температура масла', 'DECIMAL', '{"min": -50, "max": 150, "unit": "°C"}');
 
    WITH template AS (

@@ -30,15 +30,14 @@ def equipment_id():
 def codes():
     """Unique parameter codes by type: parameters are shared by all templates"""
     suffix = uuid4().hex
-    return {name: f"{name}_{suffix}" for name in ("choice", "integer", "decimal", "boolean", "text")}
+    return {name: f"{name}_{suffix}" for name in ("condition", "integer", "decimal", "boolean", "text")}
 
 
 @pytest_asyncio.fixture
 async def template_id(create_checklist_template, codes, plant_id, facility_id, equipment_id, seed_test_equipment):
-    options = [{"value": 1, "label": "1"}, {"value": 2, "label": "2"}, {"value": "NA", "label": "Неприменимо"}]
     return await create_checklist_template(
         [
-            (codes["choice"], "CHOICE", {"options": options}),
+            (codes["condition"], "CONDITION", {}),
             (codes["integer"], "INTEGER", {"min": 0, "max": 10}),
             (codes["decimal"], "DECIMAL", {"min": -50, "max": 150.5}),
             (codes["boolean"], "BOOLEAN", {}),
@@ -67,7 +66,7 @@ def inspection_data(equipment_id, template_id, codes):
                 "step_type": "GENERAL_INSPECTION",
                 "description": "Течь масла не обнаружена",
                 "image_links": [{"image_id": str(uuid4())}],
-                "checklist": {"template_id": template_id, "input_by": "QR", "answers": {codes["choice"]: 2}},
+                "checklist": {"template_id": template_id, "input_by": "QR", "answers": {codes["condition"]: 2}},
             }
         ],
     }
@@ -95,7 +94,7 @@ async def _execute(sql: str, *args) -> None:
 def test_checklist_roundtrip(client: TestClient, inspection_data, template_id, codes, plant_id):
     """Answers of every type are returned unchanged by PUT, by_id and by_plant_id"""
     answers = {
-        codes["choice"]: "NA",
+        codes["condition"]: 3,
         codes["integer"]: 10,
         codes["decimal"]: -12.5,
         codes["boolean"]: False,
@@ -135,13 +134,13 @@ def test_checklists_belong_to_their_steps(client: TestClient, inspection_data, c
     """Every step keeps its own checklist"""
     first = inspection_data["steps"][0]
     second = {**first, "id": str(uuid4()), "step_number": 2, "image_links": []}
-    second["checklist"] = {"template_id": template_id, "input_by": "NFC", "answers": {codes["choice"]: 1}}
+    second["checklist"] = {"template_id": template_id, "input_by": "NFC", "answers": {codes["condition"]: 1}}
     third = {**second, "id": str(uuid4()), "step_number": 3, "checklist": None}
     inspection_data["steps"] = [first, second, third]
 
     steps = _put(client, inspection_data)["steps"]
-    assert steps[0]["checklist"]["answers"] == {codes["choice"]: 2}
-    assert steps[1]["checklist"]["answers"] == {codes["choice"]: 1}
+    assert steps[0]["checklist"]["answers"] == {codes["condition"]: 2}
+    assert steps[1]["checklist"]["answers"] == {codes["condition"]: 1}
     assert steps[2]["checklist"] is None
 
 
@@ -163,7 +162,7 @@ def test_missing_checklist_keeps_stored(client: TestClient, inspection_data, cod
 
     step = _put(client, created, params={"force": force})["steps"][0]
     assert step["description"] == "Changed by an old client"
-    assert step["checklist"]["answers"] == {codes["choice"]: 2}
+    assert step["checklist"]["answers"] == {codes["condition"]: 2}
     assert step["checklist"]["input_by"] == "QR"
 
 
@@ -184,15 +183,15 @@ def test_concurrent_modification_keeps_answers(client: TestClient, inspection_da
     """The checklist is covered by the inspection version: a stale PUT gets 409, force overwrites"""
     created = _put(client, inspection_data)
     created["server_modified_at"] = "2024-01-01T10:00:00Z"
-    created["steps"][0]["checklist"]["answers"] = {codes["choice"]: 1}
+    created["steps"][0]["checklist"]["answers"] = {codes["condition"]: 1}
 
     response = client.put("/inspection", json=created)
     assert response.status_code == 409
     stored = client.get(f"/inspection/by_id/{created['id']}").json()
-    assert stored["steps"][0]["checklist"]["answers"] == {codes["choice"]: 2}
+    assert stored["steps"][0]["checklist"]["answers"] == {codes["condition"]: 2}
 
     forced = _put(client, created, params={"force": True})
-    assert forced["steps"][0]["checklist"]["answers"] == {codes["choice"]: 1}
+    assert forced["steps"][0]["checklist"]["answers"] == {codes["condition"]: 1}
 
 
 # ============================================================================
@@ -203,10 +202,11 @@ def test_concurrent_modification_keeps_answers(client: TestClient, inspection_da
 @pytest.mark.parametrize(
     "parameter, value",
     [
-        ("choice", 3),
-        ("choice", "1"),
-        ("choice", True),
-        ("choice", 1.0),
+        ("condition", 0),
+        ("condition", 4),
+        ("condition", "1"),
+        ("condition", True),
+        ("condition", 1.0),
         ("integer", 2.0),
         ("integer", "2"),
         ("integer", True),
@@ -233,7 +233,16 @@ def test_invalid_answer_rejected(client: TestClient, inspection_data, codes, par
 
 @pytest.mark.parametrize(
     "parameter, value",
-    [("integer", 0), ("integer", 10), ("decimal", -50), ("decimal", 150.5), ("decimal", 7), ("choice", None)],
+    [
+        ("condition", 1),
+        ("condition", 3),
+        ("condition", None),
+        ("integer", 0),
+        ("integer", 10),
+        ("decimal", -50),
+        ("decimal", 150.5),
+        ("decimal", 7),
+    ],
 )
 def test_boundary_answers_accepted(client: TestClient, inspection_data, codes, parameter, value):
     """Range limits are inclusive, a decimal can be sent without a fraction, null is always allowed"""
@@ -289,7 +298,7 @@ async def test_retired_and_unassigned_template_accepted(
         " WHERE checklist_template_id = $1",
         template_id,
     )
-    assert _put(client, inspection_data)["steps"][0]["checklist"]["answers"] == {codes["choice"]: 2}
+    assert _put(client, inspection_data)["steps"][0]["checklist"]["answers"] == {codes["condition"]: 2}
 
 
 # ============================================================================
