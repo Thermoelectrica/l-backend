@@ -27,7 +27,8 @@ class EntityPropertyRepository:
     """Repository for EntityProperty aggregate with optimistic concurrency control.
 
     There is no delete: the table has no is_deleted column, because an absent row and a row with
-    every attribute NULL describe the same state. Clearing a property means setting it to NULL.
+    every attribute at its default describe the same state. Clearing a property means setting it
+    back to the default: NULL for the schedule, FALSE for the sensor flags.
     """
 
     async def get_by_id(self, conn, entity_id: UUID) -> Optional[EntityProperty]:
@@ -114,12 +115,24 @@ class EntityPropertyRepository:
                     )
                 )
 
+        # Older clients do not send the sensor flags. Preserve the stored values
+        # instead of treating a missing field as FALSE.
+        is_aqua_sensor_supported = properties.is_aqua_sensor_supported
+        is_dust_sensor_supported = properties.is_dust_sensor_supported
+        if current:
+            if "is_aqua_sensor_supported" not in properties.model_fields_set:
+                is_aqua_sensor_supported = current.is_aqua_sensor_supported
+            if "is_dust_sensor_supported" not in properties.model_fields_set:
+                is_dust_sensor_supported = current.is_dust_sensor_supported
+
         # Upsert entity property
         await queries.upsert_entity_property(
             conn,
             entity_id=entity_id,
             entity_type=properties.entity_type.value,
             inspection_schedule_id=properties.inspection_schedule_id,
+            is_aqua_sensor_supported=is_aqua_sensor_supported,
+            is_dust_sensor_supported=is_dust_sensor_supported,
             server_modified_at=new_server_modified_at,
         )
 

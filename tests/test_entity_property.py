@@ -13,6 +13,8 @@ PUT_BODY_TEMPLATE = {
     "entity_id": None,  # Will be set in fixture
     "entity_type": "equipment",
     "inspection_schedule_id": 1,
+    "is_aqua_sensor_supported": False,
+    "is_dust_sensor_supported": False,
     "server_modified_at": None,
 }
 
@@ -118,6 +120,81 @@ def test_clear_inspection_schedule_id(client: TestClient, entity_property_data):
 
 
 # ============================================================================
+# Sensor support flags
+# ============================================================================
+
+
+@pytest.mark.parametrize("aqua, dust", [(True, False), (False, True)])
+def test_sensor_support_round_trip(
+    client: TestClient, entity_property_data, equipment_id, plant_id, aqua: bool, dust: bool
+):
+    """Sensor flags are persisted independently, returned by every read path and can be switched off"""
+    entity_property_data["is_aqua_sensor_supported"] = aqua
+    entity_property_data["is_dust_sensor_supported"] = dust
+    create_response = client.put("/entity-property", json=entity_property_data)
+    assert create_response.status_code == 200
+
+    by_id = client.get(f"/entity-property/by_id/{equipment_id}", params={"entity_type": "equipment"}).json()
+    all_items = client.get("/entity-property/all").json()["items"]
+    plant_items = client.get(f"/entity-property/by_plant_id/{plant_id}").json()
+    in_all = next((x for x in all_items if x["entity_id"] == str(equipment_id)), None)
+    in_plant = next((x for x in plant_items if x["entity_id"] == str(equipment_id)), None)
+
+    for data in (create_response.json(), by_id, in_all, in_plant):
+        assert data is not None
+        assert data["is_aqua_sensor_supported"] is aqua
+        assert data["is_dust_sensor_supported"] is dust
+
+    # An explicit false switches a flag off
+    entity_property_data["is_aqua_sensor_supported"] = False
+    entity_property_data["is_dust_sensor_supported"] = False
+    entity_property_data["server_modified_at"] = create_response.json()["server_modified_at"]
+    update_response = client.put("/entity-property", json=entity_property_data)
+    assert update_response.status_code == 200
+    assert update_response.json()["is_aqua_sensor_supported"] is False
+    assert update_response.json()["is_dust_sensor_supported"] is False
+
+
+def test_sensor_support_defaults_when_omitted_on_create(client: TestClient, entity_property_data):
+    """A first PUT without the sensor flags stores false"""
+    del entity_property_data["is_aqua_sensor_supported"]
+    del entity_property_data["is_dust_sensor_supported"]
+
+    response = client.put("/entity-property", json=entity_property_data)
+    assert response.status_code == 200
+    assert response.json()["is_aqua_sensor_supported"] is False
+    assert response.json()["is_dust_sensor_supported"] is False
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_sensor_support_kept_when_omitted_on_update(client: TestClient, entity_property_data, force: bool):
+    """An older client that does not know the sensor flags must not reset them"""
+    entity_property_data["is_aqua_sensor_supported"] = True
+    entity_property_data["is_dust_sensor_supported"] = True
+    create_response = client.put("/entity-property", json=entity_property_data)
+    assert create_response.status_code == 200
+
+    del entity_property_data["is_aqua_sensor_supported"]
+    del entity_property_data["is_dust_sensor_supported"]
+    entity_property_data["inspection_schedule_id"] = 2
+    entity_property_data["server_modified_at"] = create_response.json()["server_modified_at"]
+
+    response = client.put("/entity-property", params={"force": force}, json=entity_property_data)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["inspection_schedule_id"] == 2
+    assert data["is_aqua_sensor_supported"] is True
+    assert data["is_dust_sensor_supported"] is True
+
+
+@pytest.mark.parametrize("field", ["is_aqua_sensor_supported", "is_dust_sensor_supported"])
+def test_sensor_support_null_rejected(client: TestClient, entity_property_data, field: str):
+    """The sensor flags are not nullable: an explicit null is a validation error"""
+    entity_property_data[field] = None
+    assert client.put("/entity-property", json=entity_property_data).status_code == 422
+
+
+# ============================================================================
 # entity_type - plant and facility entities
 # ============================================================================
 
@@ -210,6 +287,8 @@ def test_get_returns_defaults_when_no_property_row(client: TestClient, seeded_eq
     assert data["entity_id"] == str(seeded_equipment)
     assert data["entity_type"] == "equipment"
     assert data["inspection_schedule_id"] is None
+    assert data["is_aqua_sensor_supported"] is False
+    assert data["is_dust_sensor_supported"] is False
     assert data["server_modified_at"] is None
 
 
