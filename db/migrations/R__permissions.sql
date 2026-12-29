@@ -220,6 +220,9 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.defect_group_calculation TO l_app_role;
 -- ============================================================================
 
 -- equipment_detailed_view: SELECT (read-only aggregated view, created in R__equipment_detailed_view.sql)
+-- That script drops the view together with this grant, and Flyway re-runs this file only when its content
+-- changes. So every change to the view must also change this file: update the line below.
+-- Last view change: V33__add_sensor_codes_to_equipment.sql
 GRANT SELECT ON lesiv.equipment_detailed_view TO l_app_role;
 
 -- ============================================================================
