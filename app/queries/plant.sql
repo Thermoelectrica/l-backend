@@ -17,6 +17,13 @@ SELECT p.id, p.name, p.claimed_by_device_id, p.claimed_by_user_id, p.claimed_at,
 FROM lesiv.plant p
 WHERE p.id = :id;
 
+-- name: lock_plant(id)^
+-- Lock the plant row until the end of the transaction
+SELECT id
+FROM lesiv.plant
+WHERE id = :id
+FOR NO KEY UPDATE;
+
 -- name: get_by_id_with_username(id)^
 -- Get plant by ID with username of user who claimed it
 SELECT p.id, p.name, p.claimed_by_device_id, p.claimed_by_user_id, p.claimed_at, p.is_deleted, p.server_modified_at,

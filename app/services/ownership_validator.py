@@ -92,6 +92,21 @@ class OwnershipValidator:
                 )
             )
 
+    def is_claimed_by_another_device(self, plant: Plant) -> bool:
+        """
+        Check if the plant is claimed by a device other than the current one. A stale claim counts too:
+        it can be taken over by claiming the plant, but it still belongs to the device that made it.
+
+        Args:
+            plant: Current server state of the plant
+
+        Returns:
+            True if another device holds the claim. Always False for anonymous user (when auth is disabled)
+        """
+        if self.current_user.id == -1:
+            return False
+        return plant.claimed_by_device_id is not None and plant.claimed_by_device_id != self.device_id
+
     async def validate_equipment_ownership(self, equipment: Equipment) -> None:
         """
         Validate that the plant (parent of equipment) is claimed by the current device.

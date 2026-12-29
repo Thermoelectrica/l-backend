@@ -1,7 +1,7 @@
 """Plant router - implements new API design principles"""
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,9 +12,12 @@ from app.dependencies.auth import get_token_payload
 from app.dependencies.ownership import get_ownership_validator
 from app.dependencies.permissions import get_permission_service
 from app.exceptions import ConcurrentModificationError
+from app.models import ConflictDetail, ConflictError
 from app.models.auth import TokenPayload
-from app.models.inspector import AccessLevel
+from app.models.inspector import AccessLevel, Inspector
+from app.models.log import LogEntityType, LogEntry, LogOperation
 from app.models.plant import Plant, PlantListResponse
+from app.repositories.log import LogRepository
 from app.repositories.plant import PlantRepository
 from app.services.ownership_validator import OwnershipValidator
 from app.services.permission_service import PermissionService
@@ -22,6 +25,7 @@ from app.services.permission_service import PermissionService
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/plant", tags=["plant"])
 plant_repo = PlantRepository()
+log_repo = LogRepository()
 
 
 @router.get("/all", response_model=PlantListResponse)
@@ -178,10 +182,6 @@ async def claim_plant(
     if not success:
         # Get plant info for better error message
         plant = await plant_repo.get_by_id(conn, plant_id)
-        from datetime import datetime, timezone
-
-        from app.models import ConflictDetail, ConflictError
-
         raise HTTPException(
             status_code=409,
             detail=ConflictError(
@@ -206,29 +206,81 @@ async def claim_plant(
     return plant
 
 
+async def _log_release_by_admin(conn, admin: Inspector, plant: Plant) -> None:
+    """Record whose claim was removed. Must be called in the same transaction as the release itself."""
+    entry = LogEntry(
+        logged_at=datetime.now(timezone.utc),
+        plant_id=plant.id,
+        inspector_id=admin.id,
+        entity_id=str(plant.id),
+        entity_type=LogEntityType.PLANT,
+        op=LogOperation.UPDATE,
+        data=plant.model_dump(mode="json", include={"claimed_by_user_id", "claimed_by_device_id", "claimed_at"}),
+        message="Plant claim released by administrator",
+    )
+    await log_repo.insert_batch(conn, [entry])
+    logger.info(
+        f"Plant claim released by administrator {admin.id}: plant {plant.id}, "
+        f"was claimed by inspector {plant.claimed_by_user_id}"
+    )
+
+
 @router.post("/by_id/{plant_id}/release", response_model=Plant)
 async def release_plant(
     plant_id: UUID,
     conn=Depends(get_db_connection),
     permission_service: PermissionService = Depends(get_permission_service),
+    ownership_validator: OwnershipValidator = Depends(get_ownership_validator),
 ):
     """
     Release plant claim.
 
+    - The device that claimed the plant can release it
+    - An administrator can release a claim of any device, e.g. when the device is lost or the app was reinstalled
+    - Releasing a plant that is not claimed succeeds, so the request is safe to repeat
+
+    Returns 409 if the plant is claimed by another device, even if the claim is stale: a stale claim
+    has to be taken over with claim first.
     Returns the updated plant state with cleared claim information.
-    Permission: User must already have access to the plant.
+    Permission: MODIFY access level (not required for administrators). Everyone, including
+    administrators, must already have access to the plant.
     """
-    # Check access level (MODIFY required)
-    permission_service.require_access_level(AccessLevel.MODIFY)
+    current_user = permission_service.current_user
+
+    # is_admin is independent of the access level, so an administrator may have any level
+    if not current_user.is_admin:
+        permission_service.require_access_level(AccessLevel.MODIFY)
 
     # Releasing must not confer access either - same reasoning as claim.
     await permission_service.require_plant_access(plant_id)
 
     async with conn.transaction():
-        success = await plant_repo.release(conn, plant_id)
+        # The lock keeps the claim from changing hands between the check and the release
+        current = await plant_repo.get_for_update(conn, plant_id)
+        if not current:
+            raise HTTPException(status_code=404, detail="Plant not found")
 
-    if not success:
-        raise HTTPException(status_code=404, detail="Plant not found")
+        claimed_by_another_device = ownership_validator.is_claimed_by_another_device(current)
+        if claimed_by_another_device and not current_user.is_admin:
+            raise HTTPException(
+                status_code=409,
+                detail=ConflictError(
+                    message="Plant is claimed by another device",
+                    server_modified_at=current.server_modified_at,
+                    conflicts=[
+                        ConflictDetail(
+                            field="claimed_by_device_id",
+                            message=f"Plant is claimed by user {current.claimed_by_user_id} on another device."
+                            " Only that device or an administrator can release it",
+                        )
+                    ],
+                ).model_dump(mode="json"),
+            )
+
+        await plant_repo.release(conn, plant_id)
+
+        if claimed_by_another_device:
+            await _log_release_by_admin(conn, current_user, current)
 
     # Return the updated plant state
     plant = await plant_repo.get_by_id(conn, plant_id)

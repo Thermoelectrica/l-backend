@@ -47,6 +47,12 @@ class PlantRepository:
 
         return Plant(**plant_row, facilities=facilities, sticker_type_ids=sticker_type_ids)
 
+    async def get_for_update(self, conn, plant_id: UUID) -> Optional[Plant]:
+        """Get plant and lock its row. Must be called within transaction."""
+        if not await queries.lock_plant(conn, id=plant_id):
+            return None
+        return await self.get_by_id(conn, plant_id)
+
     async def get_all(self, conn, modified_since: datetime = DEFAULT_MODIFIED_SINCE) -> PlantListResponse:
         """Get all plants as lightweight list, optionally filtered by modification date"""
         plant_rows = [row async for row in queries.get_all_plants(conn, modified_since=modified_since)]
