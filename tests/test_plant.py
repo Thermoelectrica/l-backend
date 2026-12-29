@@ -903,3 +903,50 @@ def test_extensions_validator_dedupes_and_filters():
     assert Plant.model_validate({**body, "extensions": ["IESK", "nope", "IESK"]}).extensions == [
         PlantExtensionType.IESK
     ]
+
+
+# ============================================================================
+# checklist_template_ids (templates assigned in lesiv.plant_checklist_template)
+# ============================================================================
+
+
+async def test_checklist_template_ids(client: TestClient, plant_data, plant_id, create_checklist_template):
+    """Assigned templates are returned sorted in by_id and all, retired ones are excluded"""
+    import asyncpg
+
+    from app.config import settings
+
+    created = client.put("/plant", json=plant_data).json()
+    assert created["checklist_template_ids"] == []
+
+    first = await create_checklist_template([], plant_id)
+    second = await create_checklist_template([], plant_id)
+    await create_checklist_template([])  # not assigned
+
+    def _get_ids() -> tuple[list[int], list[int]]:
+        by_id = client.get(f"/plant/by_id/{plant_id}").json()
+        item = next(x for x in client.get("/plant/all").json()["items"] if x["id"] == str(plant_id))
+        return by_id["checklist_template_ids"], item["checklist_template_ids"]
+
+    assert _get_ids() == ([first, second], [first, second])
+
+    conn = await asyncpg.connect(settings.get_database_url())
+    try:
+        await conn.execute("UPDATE lesiv.checklist_template SET is_deleted = TRUE WHERE id = $1", first)
+    finally:
+        await conn.close()
+    assert _get_ids() == ([second], [second])
+
+
+@pytest.mark.parametrize("value", [[], [999999], ["garbage", None], "garbage", None])
+async def test_checklist_template_ids_are_read_only(
+    client: TestClient, plant_data, plant_id, create_checklist_template, value
+):
+    """Any value sent in PUT /plant is ignored and does not fail the request"""
+    created = client.put("/plant", json=plant_data).json()
+    template_id = await create_checklist_template([], plant_id)
+
+    created["checklist_template_ids"] = value
+    response = client.put("/plant", json=created)
+    assert response.status_code == 200
+    assert response.json()["checklist_template_ids"] == [template_id]

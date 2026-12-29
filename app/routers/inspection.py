@@ -14,12 +14,14 @@ from app.exceptions import ConcurrentModificationError
 from app.models.inspection import Inspection, InspectionListResponse
 from app.models.inspector import AccessLevel
 from app.repositories.inspection import InspectionRepository
+from app.services.checklist_validator import ChecklistValidator
 from app.services.ownership_validator import OwnershipValidator
 from app.services.permission_service import PermissionService
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/inspection", tags=["inspection"])
 inspection_repo = InspectionRepository()
+checklist_validator = ChecklistValidator()
 
 
 @router.get("/all", response_model=InspectionListResponse)
@@ -104,21 +106,31 @@ async def upsert_inspection(
       - Ignores server_modified_at validation
       - Marks extra child entities as deleted
     - Never allows "stealing" child entities from other inspections
+    - steps[].checklist: missing or null keeps the stored checklist, an object replaces it completely.
+      Answers that do not match the checklist template are rejected (400)
     - Pessimistic lock: Only the user who created the inspection can modify it
-    - Permission: User must have access to the plant
+    - Permission: User must have access to the plant of the equipment
+      (and to the plant the inspection currently belongs to, if it exists)
     """
     try:
         async with conn.transaction():
             # Check access level (INSPECT required)
             permission_service.require_access_level(AccessLevel.INSPECT)
 
-            # Check plant access via inspection
-            plant_id = await permission_service.get_plant_id_from_inspection(inspection.id)
+            # Check access to the plant of the equipment in the request: a new inspection is not stored yet,
+            # and an existing one must not be moved into a plant the user has no access to
+            plant_id = await permission_service.get_plant_id_from_equipment(inspection.equipment_id)
             if plant_id:
                 await permission_service.require_plant_access(plant_id)
 
+            # Check access to the plant an existing inspection currently belongs to
+            current_plant_id = await permission_service.get_plant_id_from_inspection(inspection.id)
+            if current_plant_id and current_plant_id != plant_id:
+                await permission_service.require_plant_access(current_plant_id)
+
             # Validate ownership before saving
             await ownership_validator.validate_inspection_ownership(inspection)
+            await checklist_validator.validate_inspection(conn, inspection)
             result = await inspection_repo.save(conn, inspection, force=force)
         return result
     except ConcurrentModificationError as e:

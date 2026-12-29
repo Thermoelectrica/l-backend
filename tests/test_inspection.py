@@ -3,8 +3,12 @@
 from copy import deepcopy
 from uuid import uuid4
 
+import asyncpg
 import pytest
 from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.services.auth import AuthService
 
 PUT_BODY_TEMPLATE = {
     "inspector_id": 1,
@@ -877,3 +881,82 @@ def test_deleted_steps_persist_through_updates(client: TestClient, inspection_da
     deleted_step = next((s for s in data["steps"] if s["id"] == str(step_id_2)), None)
     assert deleted_step is not None
     assert deleted_step["is_deleted"] is True
+
+
+# ============================================================================
+# Plant access
+# ============================================================================
+
+
+async def _seed_plant_with_equipment(inspector_ids: list[int]):
+    """Seed a separate plant with equipment, with access for the given inspectors only. Returns equipment ID."""
+    plant_id, facility_id, equipment_id = uuid4(), uuid4(), uuid4()
+    conn = await asyncpg.connect(settings.get_database_url())
+    try:
+        await conn.execute("INSERT INTO lesiv.plant (id, name) VALUES ($1, 'Other Plant')", plant_id)
+        await conn.execute(
+            "INSERT INTO lesiv.facility (id, plant_id, name) VALUES ($1, $2, 'Other Facility')", facility_id, plant_id
+        )
+        await conn.execute(
+            "INSERT INTO lesiv.equipment (id, facility_id, parent_id, name, is_container)"
+            " VALUES ($1, $2, $2, 'Other Equipment', false)",
+            equipment_id,
+            facility_id,
+        )
+        for inspector_id in inspector_ids:
+            await conn.execute(
+                "INSERT INTO lesiv.inspector_plant_access (inspector_id, plant_id) VALUES ($1, $2)",
+                inspector_id,
+                plant_id,
+            )
+    finally:
+        await conn.close()
+    return equipment_id
+
+
+@pytest.fixture
+def external_headers():
+    """Inspector 6 is external and has no access to the test plant"""
+    return {"Authorization": f"Bearer {AuthService().create_access_token(6, uuid4(), 'MODIFY')}"}
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_cannot_create_inspection_without_plant_access(
+    client: TestClient, inspection_data, inspection_id, external_headers, force
+):
+    """A new inspection for equipment of an inaccessible plant is rejected with 403 and is not saved"""
+    response = client.put("/inspection", params={"force": force}, json=inspection_data, headers=external_headers)
+    assert response.status_code == 403
+    assert client.get(f"/inspection/by_id/{inspection_id}").status_code == 404
+
+
+async def test_can_create_inspection_with_plant_access(
+    client: TestClient, inspection_data, plant_id, external_headers, grant_plant_access
+):
+    """The same inspection is accepted once access to the plant is granted"""
+    await grant_plant_access(plant_id, 6)
+    response = client.put("/inspection", json=inspection_data, headers=external_headers)
+    assert response.status_code == 200
+
+
+async def test_cannot_move_inspection_into_inaccessible_plant(
+    client: TestClient, inspection_data, equipment_id, external_headers
+):
+    """An existing inspection cannot be moved to equipment of a plant the user has no access to"""
+    own_equipment_id = await _seed_plant_with_equipment(inspector_ids=[6])
+    inspection_data["equipment_id"] = str(own_equipment_id)
+    response = client.put("/inspection", json=inspection_data, headers=external_headers)
+    assert response.status_code == 200
+    created = response.json()
+
+    created["equipment_id"] = str(equipment_id)
+    assert client.put("/inspection", json=created, headers=external_headers).status_code == 403
+    stored = client.get(f"/inspection/by_id/{created['id']}").json()
+    assert stored["equipment_id"] == str(own_equipment_id)
+
+
+async def test_cannot_move_inspection_out_of_inaccessible_plant(client: TestClient, inspection_data, external_headers):
+    """An inspection of an inaccessible plant cannot be moved to equipment of an accessible one"""
+    created = client.put("/inspection", json=inspection_data).json()
+    created["equipment_id"] = str(await _seed_plant_with_equipment(inspector_ids=[6]))
+    assert client.put("/inspection", json=created, headers=external_headers).status_code == 403

@@ -60,14 +60,16 @@ SET revoked = TRUE, replacement_token_encrypted = NULL
 WHERE id IN (SELECT id FROM forward_chain);
 
 -- name: get_inspector_by_username(username)^
-SELECT id, full_name, username, password_hash, access_level, server_modified_at
+-- Deleted inspectors are excluded: they must not be able to log in
+SELECT id, full_name, username, password_hash, access_level, is_admin, server_modified_at
 FROM lesiv.inspector
-WHERE username = :username;
+WHERE username = :username AND NOT is_deleted;
 
 -- name: get_inspector_by_id(id)^
-SELECT id, full_name, username, password_hash, access_level, server_modified_at
+-- Deleted inspectors are excluded: tokens issued before the deletion must stop working
+SELECT id, full_name, username, password_hash, access_level, is_admin, server_modified_at
 FROM lesiv.inspector
-WHERE id = :id;
+WHERE id = :id AND NOT is_deleted;
 
 -- name: update_password(new_password_hash,old_password_hash,id)^
 UPDATE lesiv.inspector

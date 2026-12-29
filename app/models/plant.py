@@ -46,6 +46,8 @@ class Plant(BaseModel):
     # Enabled extensions from lesiv.plant_extension. Read-only: never written from a request body,
     # any client value is ignored. Empty for ordinary plants.
     extensions: list[PlantExtensionType] = Field(default_factory=list)
+    # Active templates from lesiv.plant_checklist_template. Read-only, same as extensions.
+    checklist_template_ids: list[int] = Field(default_factory=list)
     # None means the PUT client did not send a restriction. An empty list means
     # that no restriction is configured and all sticker types are permitted.
     sticker_type_ids: Optional[list[int]] | None = None
@@ -71,6 +73,14 @@ class Plant(BaseModel):
                 known.append(extension)
         return known
 
+    @field_validator("checklist_template_ids", mode="before")
+    @classmethod
+    def drop_invalid_checklist_template_ids(cls, v: object) -> list[int]:
+        """Same reason as for extensions: a value that is ignored anyway must not fail the request with 422"""
+        if not isinstance(v, (list, tuple)):
+            return []
+        return [item for item in v if isinstance(item, int)]
+
     @computed_field
     @property
     def is_stale(self) -> bool:
@@ -95,6 +105,8 @@ class PlantListItem(BaseModel):
     server_modified_at: datetime
     # Enabled extensions from lesiv.plant_extension. Empty for ordinary plants.
     extensions: list[PlantExtensionType] = Field(default_factory=list)
+    # Active templates from lesiv.plant_checklist_template
+    checklist_template_ids: list[int] = Field(default_factory=list)
 
     @computed_field
     @property

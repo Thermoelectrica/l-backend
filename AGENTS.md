@@ -79,7 +79,7 @@ PostgreSQL (схема lesiv)
 - Внешний ключ должен называться `referenced_table_name_id`, например `plant_id`, `inspector_id`
 - Ссылка на родителя в той же таблице должна называться `parent_id`
 - Корни агрегата и их долчерние сущности используют UUID в качестве PK: `plant`, `facility`, `equipment`, `equipment_control_point`, `equipment_defect`, `inspection`, `inspection_step`, `image`. Агрегаты создаются в клиентских приложениях, поэтому использовать SERIAL невозможно.
-- Справочники используют SERIAL в качестве PK: `inspector`, `sticker_type`, `equipment_type`, `facility_template`, `defect_type`. Справочники управляются централизовано.
+- Справочники используют SERIAL в качестве PK: `inspector`, `sticker_type`, `equipment_type`, `facility_template`, `defect_type`, `checklist_parameter`, `checklist_template`. Справочники управляются централизовано.
 - **Внешние ключи в БД создаются только внутри агрегата**, не между агрегатами. Ссылки между агрегатами — через поле без FK (например, `equipment.facility_id` ссылается на `facility`, но FK не объявлен).
 
 ### 3.2 Миграции
@@ -91,7 +91,7 @@ PostgreSQL (схема lesiv)
 ### 3.3 Права доступа
 
 - Приложение работает от роли `l_app_role`.
-- Права минимальны: справочники — только `SELECT`; агрегаты — `SELECT, INSERT, UPDATE`; `image` — полный CRUD; `log` — только `INSERT`.
+- Права минимальны: справочники — только `SELECT`; агрегаты и `inspector` — `SELECT, INSERT, UPDATE`; `inspector_plant_access` — `SELECT, INSERT, DELETE`; `image` — полный CRUD; `log` — только `INSERT`.
 - Физического `DELETE` у приложения нет (кроме `image`).
 
 ---
@@ -137,9 +137,22 @@ PostgreSQL (схема lesiv)
 - Инспекторы делятся на **внутренних** (`inspector.is_internal = TRUE` — сотрудники компании) и **внешних** (`FALSE` — заказчики и подрядчики). Внешний пользователь работает только с заранее выданным ему списком станций.
 - При создании новой станции доступ к ней автоматически получают **все активные внутренние инспекторы с уровнем `MODIFY` и выше** (`MODIFY`, `VERIFY`) — запрос `grant_plant_access_to_internal_inspectors` в `app/queries/permission.sql`. Список уровней задан там явно — при добавлении уровня выше `MODIFY` его нужно дописать туда.
 - Создатель станции получает доступ **отдельным явным вызовом** `grant_plant_access` в `app/routers/plant.py`: широковещательная выдача внешнего создателя не покрывает, и без этого вызова он потерял бы доступ к только что созданной станции.
-- Колонка `is_internal` объявлена с `DEFAULT FALSE`. Инспекторы создаются вручную написанным SQL, поэтому флаг рано или поздно забудут указать — забытый флаг должен давать ограниченного пользователя, а не пользователя, которому видны все создаваемые станции. 
+- Колонка `is_internal` объявлена с `DEFAULT FALSE`. Инспекторы создаются через `/admin` API или вручную написанным SQL, где флаг рано или поздно забудут указать — забытый флаг должен давать ограниченного пользователя, а не пользователя, которому видны все создаваемые станции. 
 - Захват (claim) и освобождение (release) станции **требуют уже выданного доступа** (иначе 403) и сами доступ не выдают: иначе внешний пользователь мог бы выйти за пределы своего списка, подобрав или подсмотрев UUID станции.
 - Анонимный пользователь (при отключённой аутентификации, `id=-1`) имеет доступ ко всем станциям.
+
+### 4.5 Администраторы и управление пользователями (`/admin`)
+
+- Администратор — инспектор с флагом `inspector.is_admin` (`DEFAULT FALSE`). Флаг **не связан с `access_level`**: уровни строго упорядочены, и уровень `ADMIN` унаследовал бы все права на данные. `VERIFY` прав администратора не даёт, и наоборот.
+- Первый администратор назначается вручную: `UPDATE lesiv.inspector SET is_admin = TRUE, server_modified_at = CURRENT_TIMESTAMP WHERE username = '...'`. Остальных назначает администратор через API.
+- Доступ проверяет зависимость `require_admin` (`app/dependencies/auth.py`). Она намеренно строже `get_current_user`: `REQUIRE_AUTH=false` и `TRUST_INVALID_TOKENS=true` на неё не действуют, учётные данные S3-callback не принимаются (в них можно указать любой `inspector_id`).
+- Эндпоинты: `/admin/inspector` (список, создание, `PATCH`, сброс пароля, доступ к станциям) и `/admin/plant/all` (все станции — только `id`, `name`, `is_deleted`).
+- Клиент узнаёт свои права через `GET /inspector/me` (`access_level`, `is_admin`). Это только подсказка для интерфейса. В `/inspector/all` эти поля намеренно не отдаются.
+- `PATCH` меняет только переданные поля и, в отличие от агрегатов, **не использует оптимистичную блокировку**: побеждает последняя запись.
+- Последнего активного администратора нельзя разжаловать или деактивировать (409). Проверка блокирует строки всех администраторов; `lock_active_admin_ids` вызывается строго до `get_for_update`, иначе возможен deadlock.
+- Каждое изменение пишется в `lesiv.log` в той же транзакции (`entity_type = 'INSPECTOR'`, `inspector_id` — кто изменил, `entity_id` — кого). Пароли в журнал не попадают.
+- Деактивация (`is_deleted = true`) действует сразу: запросы в `auth.sql` не возвращают удалённых инспекторов. Сброс пароля отзывает только refresh-токены: уже выданный access-токен продолжает работать до истечения срока, а при `TRUST_INVALID_TOKENS=true` — и после него.
+- Новый пароль (тип `NewPassword`): от 6 символов, не более 72 байт (ограничение bcrypt).
 
 ---
 
@@ -190,7 +203,7 @@ PostgreSQL (схема lesiv)
 
 - Все ошибки БД (asyncpg и psycopg2) перехватываются глобальными обработчиками в [`app/exceptions.py`](app/exceptions.py).
 - Нарушения ограничений БД (`ForeignKeyViolation`, `UniqueViolation`, `NotNullViolation`, `CheckViolation`) → HTTP 400 с телом `BaseError(type, message)`.
-- Ошибки валидации Pydantic (`RequestValidationError`) → HTTP 422 с телом `BaseError`.
+- Ошибки валидации Pydantic (`RequestValidationError`) → HTTP 422 с телом `BaseError`. Для `/auth/*` и `/admin/*` отклонённые данные не логируются (могут содержать пароли) — только поля и тексты ошибок.
 - Конкурентные изменения (`ConcurrentModificationError`) → HTTP 409 с телом `ConflictError`.
 - Все ошибки логируются с контекстом (`path`, `method`, `error_type`).
 
@@ -255,6 +268,8 @@ PostgreSQL (схема lesiv)
   - Equipment с is_container=True это "папка"
   - Inspection = осмотр
   - Express inspection = экспресс-осмотр, облегчённая процедура осмотра (флаг `inspection.is_express`)
+  - Checklist = настраиваемый чек-лист в шаге осмотра (`inspection_step_checklist`, поле `steps[].checklist`). Состоит из параметров (`checklist_parameter`), собранных в шаблон (`checklist_template`); шаблоны назначаются станциям. Справочники и назначения меняются только вручную написанным SQL — правила в [`docs/checklist/plan.md`](docs/checklist/plan.md), §2.4. К IESK-осмотрам отношения не имеет
+  - Checklist state = последний непустой ответ по каждому параметру оборудования, вычисляется по всем осмотрам (`/checklist-state`), нигде не хранится
   - Sticker = термоиндикаторная наклейка или просто ТИН
 
 ---
@@ -305,6 +320,7 @@ PostgreSQL (схема lesiv)
 
 - Тесты уровней доступа — в `test_access_level_security.py` и `test_permissions.py`.
 - Для тестирования с конкретным токеном: создать токен через `AuthService().create_access_token(user_id, device_id, "MODIFY")` и передать в заголовке `Authorization: Bearer <token>`.
+- Тесты управления пользователями — в `test_admin_inspector.py`.
 - Тесты с `TRUST_INVALID_TOKENS=True` — в `test_trust_invalid_tokens.py`.
 - Тесты с отключённой оптимистичной блокировкой — в `test_optimistic_locking_disabled.py`.
 

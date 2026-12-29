@@ -43,6 +43,16 @@ JOIN lesiv.facility f ON e.facility_id = f.id
 WHERE f.plant_id = :plant_id
 ORDER BY il.inspection_step_id;
 
+-- name: get_step_checklists_by_plant(plant_id)
+-- Get all step checklists for inspections of a plant
+SELECT c.inspection_step_id, c.checklist_template_id, c.answers, c.input_by
+FROM lesiv.inspection_step_checklist c
+JOIN lesiv.inspection_step s ON c.inspection_step_id = s.id
+JOIN lesiv.inspection i ON s.inspection_id = i.id
+JOIN lesiv.equipment e ON i.equipment_id = e.id
+JOIN lesiv.facility f ON e.facility_id = f.id
+WHERE f.plant_id = :plant_id;
+
 -- name: get_by_id(id)^
 -- Get inspection by ID
 SELECT id, equipment_id, inspector_id, started_at, completed_at, status, is_deleted, is_express, server_modified_at
@@ -86,6 +96,13 @@ SELECT image_id, is_deleted
 FROM lesiv.inspection_image_link
 WHERE inspection_step_id = :inspection_step_id
 ORDER BY image_id;
+
+-- name: get_step_checklists(inspection_id)
+-- Get checklists for all steps of an inspection
+SELECT c.inspection_step_id, c.checklist_template_id, c.answers, c.input_by
+FROM lesiv.inspection_step_checklist c
+JOIN lesiv.inspection_step s ON c.inspection_step_id = s.id
+WHERE s.inspection_id = :inspection_id;
 
 -- name: get_image_link_ids(inspection_step_id)
 -- Get image link IDs for inspection step (for sync)
@@ -152,6 +169,15 @@ INSERT INTO lesiv.inspection_image_link (image_id, inspection_step_id, is_delete
 VALUES (:image_id, :inspection_step_id, :is_deleted)
 ON CONFLICT (image_id, inspection_step_id) DO UPDATE SET
     is_deleted = EXCLUDED.is_deleted;
+
+-- name: upsert_step_checklist(inspection_step_id, checklist_template_id, answers, input_by)!
+-- Insert or replace the checklist of an inspection step
+INSERT INTO lesiv.inspection_step_checklist (inspection_step_id, checklist_template_id, answers, input_by)
+VALUES (:inspection_step_id, :checklist_template_id, :answers, :input_by)
+ON CONFLICT (inspection_step_id) DO UPDATE SET
+    checklist_template_id = EXCLUDED.checklist_template_id,
+    answers = EXCLUDED.answers,
+    input_by = EXCLUDED.input_by;
 
 -- name: delete_inspection(id)!
 -- Logically delete inspection
