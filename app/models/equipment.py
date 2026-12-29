@@ -52,8 +52,9 @@ class Equipment(BaseModel):
     name: str
     qr_code: Optional[str] = None
     tag_code: Optional[str] = None
-    # Codes of the attached aqua and dust sensors. Older clients do not send these four fields: a PUT
-    # that omits one keeps its stored value, an explicit null clears it (see EquipmentRepository.save).
+    # Codes of the places for aqua and dust indicators. The indicators installed there have their own
+    # codes (app.models.indicator). Older clients do not send these four fields: a PUT that omits one
+    # keeps its stored value, an explicit null clears it (see EquipmentRepository.save).
     aqua_qr_code: Optional[str] = None
     aqua_tag_code: Optional[str] = None
     dust_qr_code: Optional[str] = None

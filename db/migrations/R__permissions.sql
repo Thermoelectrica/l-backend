@@ -31,6 +31,8 @@ GRANT USAGE ON TYPE lesiv.defect_group_method TO l_app_role;
 -- Added in V30__checklist.sql, checklist_value_type is recreated in V31__checklist_condition.sql
 GRANT USAGE ON TYPE lesiv.checklist_value_type TO l_app_role;
 GRANT USAGE ON TYPE lesiv.checklist_input_by TO l_app_role;
+-- Added in V34__indicator.sql
+GRANT USAGE ON TYPE lesiv.indicator_type TO l_app_role;
 
 -- ============================================================================
 -- Plant permissions
@@ -163,6 +165,19 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection TO l_app_role;
 
 -- iesk_inspection_image_link: SELECT, INSERT, UPDATE (logical deletion only)
 GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection_image_link TO l_app_role;
+
+-- ============================================================================
+-- Aqua and dust indicators (V34__indicator.sql)
+-- ============================================================================
+
+-- indicator: SELECT, INSERT, UPDATE (logical deletion only)
+GRANT SELECT, INSERT, UPDATE ON lesiv.indicator TO l_app_role;
+
+-- indicator_inspection: SELECT, INSERT, UPDATE (logical deletion only)
+GRANT SELECT, INSERT, UPDATE ON lesiv.indicator_inspection TO l_app_role;
+
+-- indicator_inspection_image_link: SELECT, INSERT, UPDATE (logical deletion only)
+GRANT SELECT, INSERT, UPDATE ON lesiv.indicator_inspection_image_link TO l_app_role;
 
 -- ============================================================================
 -- Checklists (V30__checklist.sql)

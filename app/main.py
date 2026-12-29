@@ -33,6 +33,8 @@ from app.routers import (
     facility_template,
     iesk_inspection,
     image,
+    indicator,
+    indicator_inspection,
     inspection,
     inspection_schedule,
     inspector,
@@ -167,6 +169,8 @@ app.include_router(entity_property.router)
 app.include_router(inspection.router)
 app.include_router(checklist_state.router)
 app.include_router(iesk_inspection.router)
+app.include_router(indicator.router)
+app.include_router(indicator_inspection.router)
 app.include_router(inspection_schedule.router)
 app.include_router(defect.router)
 app.include_router(defect_group.router)

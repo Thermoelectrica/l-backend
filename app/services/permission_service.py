@@ -168,6 +168,34 @@ class PermissionService:
         result = await queries.get_plant_from_iesk_inspection(self.conn, iesk_inspection_id=iesk_inspection_id)
         return result["plant_id"] if result else None
 
+    async def get_plant_id_from_indicator(self, indicator_id: UUID) -> Optional[UUID]:
+        """
+        Get plant_id from indicator_id.
+
+        Args:
+            indicator_id: UUID of the indicator
+
+        Returns:
+            UUID of the plant, or None if not found
+        """
+        result = await queries.get_plant_from_indicator(self.conn, indicator_id=indicator_id)
+        return result["plant_id"] if result else None
+
+    async def get_plant_id_from_indicator_inspection(self, indicator_inspection_id: UUID) -> Optional[UUID]:
+        """
+        Get plant_id from indicator_inspection_id.
+
+        Args:
+            indicator_inspection_id: UUID of the indicator inspection
+
+        Returns:
+            UUID of the plant, or None if not found
+        """
+        result = await queries.get_plant_from_indicator_inspection(
+            self.conn, indicator_inspection_id=indicator_inspection_id
+        )
+        return result["plant_id"] if result else None
+
     async def get_plant_id_from_defect(self, defect_id: UUID) -> Optional[UUID]:
         """
         Get plant_id from defect_id.

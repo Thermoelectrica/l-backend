@@ -53,6 +53,23 @@ JOIN lesiv.equipment e ON ii.equipment_id = e.id
 JOIN lesiv.facility f ON e.facility_id = f.id
 WHERE ii.id = :iesk_inspection_id;
 
+-- name: get_plant_from_indicator(indicator_id)^
+-- Get plant_id from indicator_id
+SELECT f.plant_id
+FROM lesiv.indicator ind
+JOIN lesiv.equipment e ON ind.equipment_id = e.id
+JOIN lesiv.facility f ON e.facility_id = f.id
+WHERE ind.id = :indicator_id;
+
+-- name: get_plant_from_indicator_inspection(indicator_inspection_id)^
+-- Get plant_id from indicator_inspection_id
+SELECT f.plant_id
+FROM lesiv.indicator_inspection ii
+JOIN lesiv.indicator ind ON ii.indicator_id = ind.id
+JOIN lesiv.equipment e ON ind.equipment_id = e.id
+JOIN lesiv.facility f ON e.facility_id = f.id
+WHERE ii.id = :indicator_inspection_id;
+
 -- name: get_plant_from_defect(defect_id)^
 -- Get plant_id from defect_id
 SELECT f.plant_id
