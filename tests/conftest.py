@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from uuid import uuid4
 
 import asyncpg
 import pytest
@@ -216,6 +217,26 @@ async def grant_plant_access():
             await conn.close()
 
     return _grant_access
+
+
+@pytest_asyncio.fixture(scope="function")
+async def inspect_level_inspector_id(plant_id, seed_test_equipment):
+    """Create an inspector with the INSPECT access level and access to the test plant only."""
+    conn = await asyncpg.connect(settings.get_database_url())
+    try:
+        inspector_id = await conn.fetchval(
+            "INSERT INTO lesiv.inspector (full_name, username, password_hash, access_level, is_internal)"
+            " VALUES ('Inspect Level', $1, 'x', 'INSPECT', FALSE) RETURNING id",
+            f"inspect_{uuid4().hex}",
+        )
+        await conn.execute(
+            "INSERT INTO lesiv.inspector_plant_access (inspector_id, plant_id) VALUES ($1, $2)",
+            inspector_id,
+            plant_id,
+        )
+    finally:
+        await conn.close()
+    return inspector_id
 
 
 @pytest_asyncio.fixture(scope="function")

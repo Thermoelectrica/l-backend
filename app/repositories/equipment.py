@@ -24,6 +24,9 @@ from app.utils.datetime_utils import truncate_to_milliseconds
 _queries = aiosql.from_path("app/queries/equipment.sql", settings.db_driver)
 queries: Queries = AsyncWrapper(_queries) if settings.db_driver == "psycopg2" else _queries  # type: ignore[assignment]
 
+# Equipment fields that older clients do not send (see EquipmentRepository.save)
+SENSOR_CODE_FIELDS = ("aqua_qr_code", "aqua_tag_code", "dust_qr_code", "dust_tag_code", "oil_qr_code", "oil_tag_code")
+
 
 class EquipmentRepository:
     """Repository for Equipment aggregate with control point and defect synchronization
@@ -218,6 +221,13 @@ class EquipmentRepository:
                     )
                 )
 
+        # Older clients do not send the sensor codes. Preserve the stored values
+        # instead of treating a missing field as NULL.
+        sensor_codes: dict[str, Optional[str]] = {}
+        for field in SENSOR_CODE_FIELDS:
+            source = current if current and field not in equipment.model_fields_set else equipment
+            sensor_codes[field] = getattr(source, field)
+
         # Upsert equipment
         await queries.upsert_equipment(
             conn,
@@ -227,6 +237,12 @@ class EquipmentRepository:
             name=equipment.name,
             qr_code=equipment.qr_code,
             tag_code=equipment.tag_code,
+            aqua_qr_code=sensor_codes["aqua_qr_code"],
+            aqua_tag_code=sensor_codes["aqua_tag_code"],
+            dust_qr_code=sensor_codes["dust_qr_code"],
+            dust_tag_code=sensor_codes["dust_tag_code"],
+            oil_qr_code=sensor_codes["oil_qr_code"],
+            oil_tag_code=sensor_codes["oil_tag_code"],
             is_container=equipment.is_container,
             equipment_type_id=equipment.equipment_type_id,
             facility_template_equipment_id=equipment.facility_template_equipment_id,

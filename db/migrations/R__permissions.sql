@@ -31,6 +31,8 @@ GRANT USAGE ON TYPE lesiv.defect_group_method TO l_app_role;
 -- Added in V30__checklist.sql, checklist_value_type is recreated in V31__checklist_condition.sql
 GRANT USAGE ON TYPE lesiv.checklist_value_type TO l_app_role;
 GRANT USAGE ON TYPE lesiv.checklist_input_by TO l_app_role;
+-- Added in V34__indicator.sql
+GRANT USAGE ON TYPE lesiv.indicator_type TO l_app_role;
 
 -- ============================================================================
 -- Plant permissions
@@ -165,6 +167,19 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection TO l_app_role;
 GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection_image_link TO l_app_role;
 
 -- ============================================================================
+-- Aqua, dust and oil indicators (V34__indicator.sql)
+-- ============================================================================
+
+-- indicator: SELECT, INSERT, UPDATE (logical deletion only)
+GRANT SELECT, INSERT, UPDATE ON lesiv.indicator TO l_app_role;
+
+-- indicator_inspection: SELECT, INSERT, UPDATE (logical deletion only)
+GRANT SELECT, INSERT, UPDATE ON lesiv.indicator_inspection TO l_app_role;
+
+-- indicator_inspection_image_link: SELECT, INSERT, UPDATE (logical deletion only)
+GRANT SELECT, INSERT, UPDATE ON lesiv.indicator_inspection_image_link TO l_app_role;
+
+-- ============================================================================
 -- Checklists (V30__checklist.sql)
 -- ============================================================================
 
@@ -220,6 +235,9 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.defect_group_calculation TO l_app_role;
 -- ============================================================================
 
 -- equipment_detailed_view: SELECT (read-only aggregated view, created in R__equipment_detailed_view.sql)
+-- That script drops the view together with this grant, and Flyway re-runs this file only when its content
+-- changes. So every change to the view must also change this file: update the line below.
+-- Last view change: V36__add_oil_sensor_to_entity_property_and_equipment.sql
 GRANT SELECT ON lesiv.equipment_detailed_view TO l_app_role;
 
 -- ============================================================================

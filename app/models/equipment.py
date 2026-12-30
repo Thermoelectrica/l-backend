@@ -52,6 +52,15 @@ class Equipment(BaseModel):
     name: str
     qr_code: Optional[str] = None
     tag_code: Optional[str] = None
+    # Codes of the places for aqua, dust and oil indicators. The indicators installed there have their own
+    # codes (app.models.indicator). Older clients do not send these fields: a PUT that omits one
+    # keeps its stored value, an explicit null clears it (see EquipmentRepository.save).
+    aqua_qr_code: Optional[str] = None
+    aqua_tag_code: Optional[str] = None
+    dust_qr_code: Optional[str] = None
+    dust_tag_code: Optional[str] = None
+    oil_qr_code: Optional[str] = None
+    oil_tag_code: Optional[str] = None
     is_container: bool = False
     equipment_type_id: Optional[int] = None
     facility_template_equipment_id: Optional[int] = None
