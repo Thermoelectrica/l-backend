@@ -1,4 +1,4 @@
-"""Integration tests for the aqua and dust indicator API"""
+"""Integration tests for the aqua, dust and oil indicator API"""
 
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -60,7 +60,7 @@ def _auth_headers(inspector_id: int, access_level: str) -> dict[str, str]:
 # ============================================================================
 
 
-@pytest.mark.parametrize("indicator_type", ["AQUA", "DUST"])
+@pytest.mark.parametrize("indicator_type", ["AQUA", "DUST", "OIL"])
 def test_create_indicator(client: TestClient, indicator_data, indicator_id, equipment_id, indicator_type):
     """A new indicator is stored and returned by GET /by_id. The seeded plant is not claimed: no claim is needed"""
     indicator_data["indicator_type"] = indicator_type

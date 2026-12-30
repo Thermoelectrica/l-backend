@@ -17,6 +17,8 @@ PUT_BODY_TEMPLATE = {
     "aqua_tag_code": None,
     "dust_qr_code": None,
     "dust_tag_code": None,
+    "oil_qr_code": None,
+    "oil_tag_code": None,
     "server_modified_at": "2024-01-01T10:00:00Z",
     "control_points": [
         {
@@ -30,12 +32,14 @@ PUT_BODY_TEMPLATE = {
     "defects": [],  # DEPRECATED: Defects are now managed via separate defect router
 }
 
-# Four distinct values, so that a swapped column fails the tests
+# Distinct values, so that a swapped column fails the tests
 SENSOR_CODES = {
     "aqua_qr_code": "AQUA-QR-1",
     "aqua_tag_code": "04:A2:24:B1:5F:6E:81",
     "dust_qr_code": "DUST-QR-1",
     "dust_tag_code": "04:A2:24:B1:5F:6E:82",
+    "oil_qr_code": "OIL-QR-1",
+    "oil_tag_code": "04:A2:24:B1:5F:6E:83",
 }
 
 
@@ -168,7 +172,7 @@ def test_tag_code_round_trip(client: TestClient, equipment_data, equipment_id, p
 
 
 def test_sensor_codes_round_trip(client: TestClient, equipment_data, equipment_id, plant_id):
-    """Aqua and dust sensor codes are persisted, returned by every read path and cleared by an explicit null"""
+    """Aqua, dust and oil sensor codes are persisted, returned by every read path and cleared by an explicit null"""
     no_codes = dict.fromkeys(SENSOR_CODES)
 
     create_response = client.put("/equipment", json=equipment_data)
@@ -227,6 +231,19 @@ def test_sensor_codes_kept_when_omitted_on_update(client: TestClient, equipment_
     data = response.json()
     assert data["name"] == "Updated Name"
     assert {field: data[field] for field in SENSOR_CODES} == SENSOR_CODES
+
+
+def test_oil_codes_kept_when_only_oil_omitted(client: TestClient, equipment_data):
+    """A client that knows the aqua and dust codes but not the oil codes clears the first ones and keeps oil"""
+    equipment_data.update(SENSOR_CODES)
+    created = client.put("/equipment", json=equipment_data).json()
+
+    del equipment_data["oil_qr_code"], equipment_data["oil_tag_code"]
+    equipment_data["aqua_qr_code"] = None
+    equipment_data["server_modified_at"] = created["server_modified_at"]
+    response = client.put("/equipment", json=equipment_data)
+    assert response.status_code == 200
+    assert {field: response.json()[field] for field in SENSOR_CODES} == {**SENSOR_CODES, "aqua_qr_code": None}
 
 
 def test_sync_control_points_add_new(client: TestClient, equipment_data):

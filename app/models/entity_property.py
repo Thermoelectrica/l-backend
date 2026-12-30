@@ -29,10 +29,11 @@ class EntityProperty(BaseModel):
     entity_id: UUID
     entity_type: EntityType
     inspection_schedule_id: Optional[int] = None
-    # Older clients do not send these two fields. A PUT that omits one keeps its stored value (see
+    # Older clients do not send these fields. A PUT that omits one keeps its stored value (see
     # EntityPropertyRepository.save); the default applies only when the entity has no row yet.
     is_aqua_sensor_supported: bool = False
     is_dust_sensor_supported: bool = False
+    is_oil_sensor_supported: bool = False
     # Optional so the same model can carry a not-yet-persisted aggregate: a create PUT sends null,
     # and GET /by_id returns null for an entity that has no properties row yet.
     server_modified_at: Optional[datetime] = None

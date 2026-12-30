@@ -1,4 +1,4 @@
-"""Indicator router - replaceable aqua and dust indicators installed on equipment"""
+"""Indicator router - replaceable aqua, dust and oil indicators installed on equipment"""
 
 import logging
 from datetime import datetime

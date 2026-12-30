@@ -24,7 +24,7 @@ class IndicatorInspection(BaseModel):
     inspector_id: int
     inspected_at: datetime
     # The reading: exactly one of the two, matching the indicator type
-    is_triggered: Optional[bool] = None  # AQUA
+    is_triggered: Optional[bool] = None  # AQUA, OIL
     dust_percent: Optional[int] = Field(default=None, ge=0, le=100)  # DUST
     comment: Optional[str] = None
     is_deleted: bool = False

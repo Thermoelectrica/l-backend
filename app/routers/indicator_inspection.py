@@ -1,4 +1,4 @@
-"""Indicator inspection router - checks of aqua and dust indicators"""
+"""Indicator inspection router - checks of aqua, dust and oil indicators"""
 
 import logging
 from datetime import datetime
@@ -22,7 +22,11 @@ router = APIRouter(prefix="/indicator-inspection", tags=["indicator-inspection"]
 indicator_inspection_repo = IndicatorInspectionRepository()
 indicator_repo = IndicatorRepository()
 
-READING_FIELDS = {IndicatorType.AQUA: "is_triggered", IndicatorType.DUST: "dust_percent"}
+READING_FIELDS = {
+    IndicatorType.AQUA: "is_triggered",
+    IndicatorType.DUST: "dust_percent",
+    IndicatorType.OIL: "is_triggered",
+}
 
 
 @router.get("/all", response_model=IndicatorInspectionListResponse)
@@ -106,7 +110,7 @@ async def upsert_indicator_inspection(
     Create or replace indicator inspection with image links.
 
     Rules:
-    - The reading must match the indicator type (400): is_triggered for AQUA, dust_percent (0-100) for DUST
+    - The reading must match the indicator type (400): is_triggered for AQUA and OIL, dust_percent (0-100) for DUST
     - The indicator may already be replaced, removed or deleted: the inspection may arrive late from an offline device
     - indicator_id of an existing inspection cannot be changed (400)
     - force=false (default):

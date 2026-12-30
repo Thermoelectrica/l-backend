@@ -167,7 +167,7 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection TO l_app_role;
 GRANT SELECT, INSERT, UPDATE ON lesiv.iesk_inspection_image_link TO l_app_role;
 
 -- ============================================================================
--- Aqua and dust indicators (V34__indicator.sql)
+-- Aqua, dust and oil indicators (V34__indicator.sql)
 -- ============================================================================
 
 -- indicator: SELECT, INSERT, UPDATE (logical deletion only)
@@ -237,7 +237,7 @@ GRANT SELECT, INSERT, UPDATE ON lesiv.defect_group_calculation TO l_app_role;
 -- equipment_detailed_view: SELECT (read-only aggregated view, created in R__equipment_detailed_view.sql)
 -- That script drops the view together with this grant, and Flyway re-runs this file only when its content
 -- changes. So every change to the view must also change this file: update the line below.
--- Last view change: V33__add_sensor_codes_to_equipment.sql
+-- Last view change: V36__add_oil_sensor_to_entity_property_and_equipment.sql
 GRANT SELECT ON lesiv.equipment_detailed_view TO l_app_role;
 
 -- ============================================================================

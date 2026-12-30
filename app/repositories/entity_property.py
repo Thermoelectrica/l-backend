@@ -119,11 +119,14 @@ class EntityPropertyRepository:
         # instead of treating a missing field as FALSE.
         is_aqua_sensor_supported = properties.is_aqua_sensor_supported
         is_dust_sensor_supported = properties.is_dust_sensor_supported
+        is_oil_sensor_supported = properties.is_oil_sensor_supported
         if current:
             if "is_aqua_sensor_supported" not in properties.model_fields_set:
                 is_aqua_sensor_supported = current.is_aqua_sensor_supported
             if "is_dust_sensor_supported" not in properties.model_fields_set:
                 is_dust_sensor_supported = current.is_dust_sensor_supported
+            if "is_oil_sensor_supported" not in properties.model_fields_set:
+                is_oil_sensor_supported = current.is_oil_sensor_supported
 
         # Upsert entity property
         await queries.upsert_entity_property(
@@ -133,6 +136,7 @@ class EntityPropertyRepository:
             inspection_schedule_id=properties.inspection_schedule_id,
             is_aqua_sensor_supported=is_aqua_sensor_supported,
             is_dust_sensor_supported=is_dust_sensor_supported,
+            is_oil_sensor_supported=is_oil_sensor_supported,
             server_modified_at=new_server_modified_at,
         )
 

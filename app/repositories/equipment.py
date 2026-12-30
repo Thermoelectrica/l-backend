@@ -25,7 +25,7 @@ _queries = aiosql.from_path("app/queries/equipment.sql", settings.db_driver)
 queries: Queries = AsyncWrapper(_queries) if settings.db_driver == "psycopg2" else _queries  # type: ignore[assignment]
 
 # Equipment fields that older clients do not send (see EquipmentRepository.save)
-SENSOR_CODE_FIELDS = ("aqua_qr_code", "aqua_tag_code", "dust_qr_code", "dust_tag_code")
+SENSOR_CODE_FIELDS = ("aqua_qr_code", "aqua_tag_code", "dust_qr_code", "dust_tag_code", "oil_qr_code", "oil_tag_code")
 
 
 class EquipmentRepository:
@@ -241,6 +241,8 @@ class EquipmentRepository:
             aqua_tag_code=sensor_codes["aqua_tag_code"],
             dust_qr_code=sensor_codes["dust_qr_code"],
             dust_tag_code=sensor_codes["dust_tag_code"],
+            oil_qr_code=sensor_codes["oil_qr_code"],
+            oil_tag_code=sensor_codes["oil_tag_code"],
             is_container=equipment.is_container,
             equipment_type_id=equipment.equipment_type_id,
             facility_template_equipment_id=equipment.facility_template_equipment_id,

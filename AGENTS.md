@@ -275,8 +275,8 @@ PostgreSQL (схема lesiv)
   - Checklist = настраиваемый чек-лист в шаге осмотра (`inspection_step_checklist`, поле `steps[].checklist`). Состоит из параметров (`checklist_parameter`), собранных в шаблон (`checklist_template`); шаблоны назначаются станциям. Справочники и назначения меняются только вручную написанным SQL — правила в [`docs/checklist/plan.md`](docs/checklist/plan.md), §2.4. К IESK-осмотрам отношения не имеет
   - Checklist state = последний непустой ответ по каждому параметру оборудования, вычисляется по всем осмотрам (`/checklist-state`), нигде не хранится
   - Sticker = термоиндикаторная наклейка или просто ТИН
-  - Indicator = сменный индикатор Aqua или Dust, установленный на оборудование (`indicator`). `qr_code` индикатора — код его самого, а `equipment.aqua_qr_code`, `dust_qr_code` и `*_tag_code` — коды **места**, куда он ставится. Какой индикатор установлен сейчас, вычисляется (последний по `installed_at`) и нигде не хранится. Замена — это `PUT` нового индикатора, старый не меняется. Контракт — [`docs/indicator/api-contract.md`](docs/indicator/api-contract.md)
-  - Indicator inspection = проверка индикатора (`indicator_inspection`): сработал ли Aqua или процент Dust. Осмотром оборудования не считается и `last_inspection_date` не меняет
+  - Indicator = сменный индикатор Aqua, Dust или Oil, установленный на оборудование (`indicator`). `qr_code` индикатора — код его самого, а `equipment.aqua_qr_code`, `dust_qr_code`, `oil_qr_code` и `*_tag_code` — коды **места**, куда он ставится. Какой индикатор установлен сейчас, вычисляется (последний по `installed_at`) и нигде не хранится. Замена — это `PUT` нового индикатора, старый не меняется. Контракт — [`docs/indicator/api-contract.md`](docs/indicator/api-contract.md)
+  - Indicator inspection = проверка индикатора (`indicator_inspection`): сработал ли Aqua или Oil, либо процент Dust. Осмотром оборудования не считается и `last_inspection_date` не меняет
 
 ---
 

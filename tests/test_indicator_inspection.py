@@ -1,4 +1,4 @@
-"""Integration tests for the indicator inspection API (checks of aqua and dust indicators)"""
+"""Integration tests for the indicator inspection API (checks of aqua, dust and oil indicators)"""
 
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -83,6 +83,14 @@ def dust_data(inspection_id, create_indicator):
     return data
 
 
+@pytest.fixture
+def oil_data(inspection_id, create_indicator):
+    data = deepcopy(PUT_BODY_TEMPLATE)
+    data["id"] = str(inspection_id)
+    data["indicator_id"] = create_indicator("OIL")["id"]
+    return data
+
+
 def _auth_headers(inspector_id: int, access_level: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {AuthService().create_access_token(inspector_id, uuid4(), access_level)}"}
 
@@ -127,6 +135,20 @@ def test_create_dust_inspection(client: TestClient, dust_data, inspection_id, du
 
     stored = client.get(f"/indicator-inspection/by_id/{inspection_id}").json()
     assert stored["dust_percent"] == dust_percent
+
+
+@pytest.mark.parametrize("is_triggered", [True, False])
+def test_create_oil_inspection(client: TestClient, oil_data, inspection_id, is_triggered):
+    """A check of an oil indicator stores whether it is triggered, same as aqua"""
+    oil_data["is_triggered"] = is_triggered
+    response = client.put("/indicator-inspection", json=oil_data)
+    assert response.status_code == 200
+    assert response.json()["is_triggered"] is is_triggered
+    assert response.json()["dust_percent"] is None
+
+    stored = client.get(f"/indicator-inspection/by_id/{inspection_id}")
+    assert stored.status_code == 200
+    assert stored.json() == response.json()
 
 
 def test_get_nonexistent_inspection(client: TestClient):
@@ -331,6 +353,14 @@ def test_reading_must_match_dust(client: TestClient, dust_data):
     response = client.put("/indicator-inspection", json=dust_data)
     assert response.status_code == 400
     assert response.json()["detail"] == "dust_percent is required for DUST indicators"
+
+
+def test_reading_must_match_oil(client: TestClient, oil_data):
+    """A dust reading for an oil indicator is rejected with 400"""
+    oil_data.update({"is_triggered": None, "dust_percent": 40})
+    response = client.put("/indicator-inspection", json=oil_data)
+    assert response.status_code == 400
+    assert response.json()["detail"] == "is_triggered is required for OIL indicators"
 
 
 @pytest.mark.parametrize(

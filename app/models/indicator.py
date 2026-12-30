@@ -1,6 +1,6 @@
 """Indicator aggregate models.
 
-An indicator is a replaceable aqua or dust indicator installed on equipment. What is installed now is not
+An indicator is a replaceable aqua, dust or oil indicator installed on equipment. What is installed now is not
 stored, see the rule in db/migrations/V34__indicator.sql.
 """
 
@@ -17,6 +17,7 @@ class IndicatorType(str, Enum):
 
     AQUA = "AQUA"
     DUST = "DUST"
+    OIL = "OIL"
 
 
 class Indicator(BaseModel):
@@ -28,7 +29,7 @@ class Indicator(BaseModel):
     # equipment_id and indicator_type never change: an indicator moved to other equipment is a new record
     equipment_id: UUID
     indicator_type: IndicatorType
-    # Code of the indicator itself, not of the place (equipment.aqua_qr_code, equipment.dust_qr_code)
+    # Code of the indicator itself, not of the place (equipment.aqua_qr_code etc.)
     qr_code: str = Field(min_length=1)
     installed_at: datetime
     installed_by_inspector_id: int

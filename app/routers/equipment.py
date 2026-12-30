@@ -104,8 +104,9 @@ async def upsert_equipment(
     - force=true:
       - Ignores server_modified_at validation
       - Marks extra child entities as deleted
-    - aqua_qr_code, aqua_tag_code, dust_qr_code and dust_tag_code keep their stored values when omitted
-      (clients that predate these fields do not send them), regardless of force; an explicit null clears them
+    - aqua_qr_code, aqua_tag_code, dust_qr_code, dust_tag_code, oil_qr_code and oil_tag_code keep their stored
+      values when omitted (clients that predate these fields do not send them), regardless of force;
+      an explicit null clears them
     - Never allows "stealing" child entities from other equipment
     - Pessimistic lock: Only the user who claimed the parent plant can modify equipment
     - Permission: User must have access to the plant

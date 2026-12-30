@@ -128,8 +128,8 @@ async def upsert_entity_property(
       - Ignores server_modified_at when the entity has no properties row yet
     - force=true:
       - Ignores server_modified_at validation
-    - is_aqua_sensor_supported and is_dust_sensor_supported keep their stored values when omitted
-      (clients that predate these fields do not send them), regardless of force
+    - is_aqua_sensor_supported, is_dust_sensor_supported and is_oil_sensor_supported keep their stored values
+      when omitted (clients that predate these fields do not send them), regardless of force
 
     Note: entity properties are NOT owned by plant claims - that is the whole point of this
     aggregate. The plant does not have to be claimed, and a claim held by another device does not

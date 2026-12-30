@@ -94,6 +94,8 @@ SELECT
     e.aqua_tag_code,
     e.dust_qr_code,
     e.dust_tag_code,
+    e.oil_qr_code,
+    e.oil_tag_code,
     e.is_container,
     e.equipment_type_id,
     e.facility_template_equipment_id,

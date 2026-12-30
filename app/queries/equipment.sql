@@ -10,8 +10,8 @@ ORDER BY server_modified_at;
 -- Get all equipment for a plant (full data for aggregates) - joins through facility
 -- :modified_since defaults to 1790-01-01 - only return equipment modified after that timestamp
 SELECT e.id, e.facility_id, e.parent_id, e.name, e.qr_code, e.tag_code, e.aqua_qr_code, e.aqua_tag_code,
-       e.dust_qr_code, e.dust_tag_code, e.is_container, e.equipment_type_id, e.facility_template_equipment_id,
-       e.estimated_point_count, e.is_deleted, e.server_modified_at
+       e.dust_qr_code, e.dust_tag_code, e.oil_qr_code, e.oil_tag_code, e.is_container, e.equipment_type_id,
+       e.facility_template_equipment_id, e.estimated_point_count, e.is_deleted, e.server_modified_at
 FROM lesiv.equipment e
 JOIN lesiv.facility f ON e.facility_id = f.id
 WHERE f.plant_id = :plant_id
@@ -40,7 +40,7 @@ ORDER BY i.equipment_id, i.started_at DESC;
 -- name: get_by_id(id)^
 -- Get equipment by ID
 SELECT id, facility_id, parent_id, name, qr_code, tag_code, aqua_qr_code, aqua_tag_code, dust_qr_code,
-       dust_tag_code, is_container, equipment_type_id, facility_template_equipment_id,
+       dust_tag_code, oil_qr_code, oil_tag_code, is_container, equipment_type_id, facility_template_equipment_id,
        estimated_point_count, is_deleted, server_modified_at
 FROM lesiv.equipment
 WHERE id = :id;
@@ -86,15 +86,15 @@ JOIN lesiv.plant p ON f.plant_id = p.id
 LEFT JOIN lesiv.inspector i ON p.claimed_by_user_id = i.id
 WHERE e.id = :equipment_id;
 
--- name: upsert_equipment(id, facility_id, parent_id, name, qr_code, tag_code, aqua_qr_code, aqua_tag_code, dust_qr_code, dust_tag_code, is_container, equipment_type_id, facility_template_equipment_id, estimated_point_count, is_deleted, server_modified_at)!
+-- name: upsert_equipment(id, facility_id, parent_id, name, qr_code, tag_code, aqua_qr_code, aqua_tag_code, dust_qr_code, dust_tag_code, oil_qr_code, oil_tag_code, is_container, equipment_type_id, facility_template_equipment_id, estimated_point_count, is_deleted, server_modified_at)!
 -- Insert or update equipment
 INSERT INTO lesiv.equipment (id, facility_id, parent_id, name, qr_code, tag_code, aqua_qr_code,
-                             aqua_tag_code, dust_qr_code, dust_tag_code, is_container, equipment_type_id,
-                             facility_template_equipment_id, estimated_point_count,
+                             aqua_tag_code, dust_qr_code, dust_tag_code, oil_qr_code, oil_tag_code,
+                             is_container, equipment_type_id, facility_template_equipment_id, estimated_point_count,
                              is_deleted, server_modified_at)
 VALUES (:id, :facility_id, :parent_id, :name, :qr_code, :tag_code, :aqua_qr_code,
-        :aqua_tag_code, :dust_qr_code, :dust_tag_code, :is_container, :equipment_type_id,
-        :facility_template_equipment_id, :estimated_point_count,
+        :aqua_tag_code, :dust_qr_code, :dust_tag_code, :oil_qr_code, :oil_tag_code,
+        :is_container, :equipment_type_id, :facility_template_equipment_id, :estimated_point_count,
         :is_deleted, :server_modified_at)
 ON CONFLICT (id) DO UPDATE SET
     facility_id = EXCLUDED.facility_id,
@@ -106,6 +106,8 @@ ON CONFLICT (id) DO UPDATE SET
     aqua_tag_code = EXCLUDED.aqua_tag_code,
     dust_qr_code = EXCLUDED.dust_qr_code,
     dust_tag_code = EXCLUDED.dust_tag_code,
+    oil_qr_code = EXCLUDED.oil_qr_code,
+    oil_tag_code = EXCLUDED.oil_tag_code,
     is_container = EXCLUDED.is_container,
     equipment_type_id = EXCLUDED.equipment_type_id,
     facility_template_equipment_id = EXCLUDED.facility_template_equipment_id,
